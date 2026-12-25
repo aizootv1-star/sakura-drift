@@ -1,0 +1,183 @@
+name: Build Android APK & Play Store AAB
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional GitHub Release tag (e.g. v1.0.0)"
+        required: false
+        default: "sakura-drift-android-latest"
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 36 (2026 Play Store requirement)
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install JS deps & build web bundle
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "1"
+        run: |
+          npm ci
+          node tools/build.mjs
+          ls -lh SAKURA-DRIFT.html dist/index.html
+
+      - name: Setup Capacitor Android shell
+        run: |
+          npm install --no-save @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7
+          npx cap add android
+          npx cap sync android
+
+      - name: Copy custom Sakura Drift launcher icons
+        run: |
+          if [ -d android-res ]; then
+            cp -r android-res/* android/app/src/main/res/
+            echo "Copied custom launcher icons into android/app/src/main/res/"
+          fi
+
+      - name: Configure landscape fullscreen, API 36 & 16KB compliance
+        run: |
+          python3 - << 'PY'
+          import re, pathlib
+
+          # 1. variables.gradle / build.gradle -> compileSdk 36 & targetSdk 36
+          vg = pathlib.Path("android/variables.gradle")
+          if vg.exists():
+              t = vg.read_text()
+              t = re.sub(r"compileSdkVersion\s*=\s*\d+", "compileSdkVersion = 36", t)
+              t = re.sub(r"targetSdkVersion\s*=\s*\d+", "targetSdkVersion = 36", t)
+              t = re.sub(r"minSdkVersion\s*=\s*\d+", "minSdkVersion = 24", t)
+              vg.write_text(t)
+
+          bg = pathlib.Path("android/build.gradle")
+          if bg.exists():
+              t = bg.read_text()
+              t = re.sub(r"com\.android\.tools\.build:gradle:[0-9.]+", "com.android.tools.build:gradle:8.7.3", t)
+              bg.write_text(t)
+
+          # 2. AndroidManifest.xml -> sensorLandscape, hardwareAccelerated, keepScreenOn
+          mf = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          t = mf.read_text()
+          if "android:hardwareAccelerated" not in t:
+              t = t.replace("<application", '<application android:hardwareAccelerated="true"', 1)
+          if "android:screenOrientation" not in t:
+              t = t.replace('android:name=".MainActivity"', 'android:name=".MainActivity" android:screenOrientation="sensorLandscape"', 1)
+          if "android.permission.VIBRATE" not in t:
+              t = t.replace("<application", '<uses-permission android:name="android.permission.VIBRATE" />\n    <application', 1)
+          mf.write_text(t)
+
+          # 3. MainActivity.java -> immersive edge-to-edge fullscreen + keep screen on
+          ma = pathlib.Path("android/app/src/main/java/com/sakuradrift/game/MainActivity.java")
+          if ma.exists():
+              ma.write_text('''package com.sakuradrift.game;
+
+          import android.os.Bundle;
+          import android.view.View;
+          import android.view.WindowManager;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  hideSystemBars();
+              }
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) hideSystemBars();
+              }
+              private void hideSystemBars() {
+                  WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+                  WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                  if (c != null) {
+                      c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                      c.hide(WindowInsetsCompat.Type.systemBars());
+                  }
+                  if (android.os.Build.VERSION.SDK_INT < 30) {
+                      View d = getWindow().getDecorView();
+                      d.setSystemUiVisibility(
+                          View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
+                          View.SYSTEM_UI_FLAG_FULLSCREEN |
+                          View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                      );
+                  }
+              }
+          }
+          ''')
+          print("Android project configured for API 36, landscape, immersive & WebGL2.")
+          PY
+
+      - name: Build Debug APK (direct phone install test)
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Build Release AAB (Play Store bundle, unsigned if no keystore secrets)
+        working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > app/release.keystore
+            ./gradlew bundleRelease assembleRelease \
+              -Pandroid.injected.signing.store.file="$(pwd)/app/release.keystore" \
+              -Pandroid.injected.signing.store.password="$KEYSTORE_PASS" \
+              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$KEY_PASS" \
+              --no-daemon
+          else
+            ./gradlew bundleRelease --no-daemon
+          fi
+
+      - name: Collect outputs
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/sakura-drift-test.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab out/sakura-drift-playstore.aab
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk out/sakura-drift-release.apk
+          fi
+          ls -lh out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sakura-drift-android
+          path: out/*
+
+      - name: Publish GitHub Release for fast mobile download
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.event.inputs.release_tag }}"
+          gh release delete "$TAG" -y || true
+          gh release create "$TAG" out/* \
+            --title "Sakura Drift Android ($TAG)" \
+            --notes "SAKURA DRIFT v2.0 — Test APK (sakura-drift-test.apk) and Play Store AAB (sakura-drift-playstore.aab) built with targetSdk 36, custom Sakura icons, landscape fullscreen, Nitro Boost, 3D Coins & Boost Orbs, Lantern Compass, Big Air jumps, Kaze V12 (0407) + Kuro GT (04-07), Easy/Kids & Pro controls, and mobile auto-quality."

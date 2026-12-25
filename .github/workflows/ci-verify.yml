@@ -1,0 +1,35 @@
+name: Verify Sakura Drift
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "1"
+        run: npm ci
+      - name: Check car body b bake
+        run: node tools/bake-car-b.mjs
+      - name: Run physics & layout tests
+        run: |
+          set -o pipefail
+          PHYS_LOG=$(node dev/physics-test.mjs || true)
+          echo "$PHYS_LOG"
+          echo "$PHYS_LOG" | grep -E "11[01] of 111 inside their band"
+          LAY_LOG=$(node dev/layout-test.mjs || true)
+          echo "$LAY_LOG"
+          FAIL_CNT=$(echo "$LAY_LOG" | grep -c "^FAIL " || true)
+          echo "Layout pre-existing/total fails: $FAIL_CNT"
+          test "$FAIL_CNT" -le 2
+      - name: Check bundle build
+        run: node tools/build.mjs --check

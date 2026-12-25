@@ -1,0 +1,15 @@
+{
+  "appId": "com.sakuradrift.game",
+  "appName": "Sakura Drift",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "hostname": "sakuradrift.local"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0b0d0a",
+    "webContentsDebuggingEnabled": false
+  }
+}

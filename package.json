@@ -1,0 +1,17 @@
+{
+  "name": "sakura-drift",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/serve.mjs --port 5175",
+    "build": "node tools/build.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.3.0",
+    "three": "^0.188.0"
+  },
+  "description": "A mobile-first blossom-lit Japanese forest drifting game with Nitro Boost, Easy/Pro controls, and auto-quality WebGL 2 graphics. Derived from MIT-licensed komorebi.",
+  "license": "MIT"
+}
