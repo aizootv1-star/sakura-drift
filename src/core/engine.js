@@ -15,10 +15,10 @@ import { createLight, createUnpack } from './light.js';
 // scale: drawn pixels per side, the rest comes from earlier frames. pixels: most pixels of the finished picture. lod: how far every level of detail reaches.
 // grove: share of the extra undergrowth between the plants of the layout. litter: reach of the loose leaves. shadow: texels of the shadow maps per side.
 export const QUALITY = {
-  lite:   { scale: 0.52, pixels: 0.9e6,  shadowTaps: 1, probeFaces: 1, probeRest: 14, probeSize: 64,  lod: 0.45, litter: 0.35, shadow: 0.5, grove: 0, relief: 0,  ao: false, volumetric: false, mb: false, bloomMips: 3 },
-  mobile: { scale: 0.65, pixels: 1.45e6, shadowTaps: 4, probeFaces: 1, probeRest: 6,  probeSize: 128, lod: 0.72, litter: 0.65, shadow: 0.5, grove: 0, relief: 6,  ao: false, volumetric: false, mb: false, bloomMips: 4 },
-  low:    { scale: 0.50, pixels: 1.5e6,  shadowTaps: 4, probeFaces: 1, probeRest: 2,  probeSize: 96,  lod: 0.6,  litter: 0.6,  shadow: 1,   grove: 0, relief: 0,  ao: true,  volumetric: true,  mb: true,  bloomMips: 5 },
-  medium: { scale: 0.67, pixels: 2.1e6,  shadowTaps: 6, probeFaces: 1, probeRest: 1,  probeSize: 192, lod: 1.0,  litter: 1.0,  shadow: 1,   grove: 0, relief: 10, ao: true,  volumetric: true,  mb: true,  bloomMips: 6 },
+  lite:   { scale: 0.56, pixels: 0.95e6, shadowTaps: 2, probeFaces: 1, probeRest: 12, probeSize: 64,  lod: 0.52, litter: 0.42, shadow: 0.5, grove: 0, relief: 0,  ao: false, volumetric: false, mb: false, bloomMips: 3 },
+  mobile: { scale: 0.72, pixels: 1.75e6, shadowTaps: 6, probeFaces: 1, probeRest: 3,  probeSize: 128, lod: 0.92, litter: 0.85, shadow: 1,   grove: 0, relief: 8,  ao: true,  volumetric: true,  mb: false, bloomMips: 5 },
+  low:    { scale: 0.58, pixels: 1.5e6,  shadowTaps: 4, probeFaces: 1, probeRest: 2,  probeSize: 96,  lod: 0.65, litter: 0.65, shadow: 1,   grove: 0, relief: 0,  ao: true,  volumetric: true,  mb: true,  bloomMips: 5 },
+  medium: { scale: 0.74, pixels: 2.3e6,  shadowTaps: 6, probeFaces: 1, probeRest: 2,  probeSize: 192, lod: 1.05, litter: 1.0,  shadow: 1,   grove: 0, relief: 10, ao: true,  volumetric: true,  mb: true,  bloomMips: 6 },
   high:   { scale: 0.80, pixels: 8.3e6,  shadowTaps: 10, probeFaces: 1, probeRest: 1, probeSize: 256, lod: 1.5,  litter: 1.25, shadow: 1,   grove: 0, relief: 18, ao: true,  volumetric: true,  mb: true,  bloomMips: 6 },
   ultra:  { scale: 0.72, pixels: 8.3e6,  shadowTaps: 10, probeFaces: 1, probeRest: 1, probeSize: 256, lod: 2.4,  litter: 1.4,  shadow: 1.5, grove: 0.5, relief: 18, ao: true, volumetric: true, mb: true, bloomMips: 6 },
   max:    { scale: 0.70, pixels: 8.3e6,  shadowTaps: 12, probeFaces: 1, probeRest: 1, probeSize: 256, lod: 3.6,  litter: 1.6,  shadow: 2,   grove: 1, relief: 22, ao: true,  volumetric: true,  mb: true,  bloomMips: 6 },
@@ -86,7 +86,7 @@ export class Engine {
     const take = o => { if (!o.isMesh) return; for (const m of Object.values(o.userData.mats || {})) add(m); add(o.material); }; if (only) only.forEach(take); else this.scene.traverse(take);
     if (!only) for (const owner of [this, this.post, this.late, this.probe, this.shadows]) for (const x of Object.values(owner || {})) if (x instanceof Pass) add(x.material);
     r.compile(stage, camera); const all = stage.children.map(o => r.properties.get(o.material).currentProgram).filter(Boolean), t0 = performance.now();
-    for (;;) { const done = all.filter(p => p.isReady()).length; progress(done / Math.max(1, all.length)); if (done === all.length || performance.now() - t0 > 240000) break; await new Promise(f => setTimeout(f, 60)); }
+    for (;;) { const done = all.filter(p => p.isReady()).length; progress(done / Math.max(1, all.length)); if (done === all.length || performance.now() - t0 > 45000) break; await new Promise(f => setTimeout(f, 20)); }
     dot.dispose(); r.setRenderTarget(null); return all.length;
   }
   /** The part of the scene a pass can see. Walking past a thousand objects of other passes would cost more than drawing. */

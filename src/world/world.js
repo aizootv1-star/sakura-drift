@@ -6,6 +6,7 @@ import { TREE_SPECS, SPECIES } from './layout/scatter.js';
 import { createTerrain, prepareTerrain, buildConifers, buildBroadleaf, buildPlants, buildProps, buildRocks } from './parts.js';
 import { createGates } from './gates.js';
 import { createCollectibles } from './collectibles.js';
+import { createGuideLine } from './guideline.js';
 import { createCascade } from './cascade.js';
 import { createWater } from './water.js';
 import { loadBaked } from './baked.js';
@@ -100,14 +101,14 @@ export async function createWorld(engine, progress = () => {}) {
   };
   await thicken(engine.quality, false); engine.onLevel = q => { thicken(q); };
   props.place(layout.props, layout); createWater(engine, layout); createCascade(engine, layout, rocks.boulder);
-  const gates = createGates(engine, layout), collectibles = createCollectibles(engine, layout), C = layout.creek, brook = { near: 0, x: 0, z: 0 };
+  const gates = createGates(engine, layout), collectibles = createCollectibles(engine, layout), guideline = createGuideLine(engine, layout), C = layout.creek, brook = { near: 0, x: 0, z: 0 };
   await step(0.93, 'Light between the leaves'); engine.bakeVisibility(new Float32Array(crowns));
 
   // where the car waits in the menu: on the start lane, looking at the junction with the notice board
   const home = { x: 2.2, z: 40, heading: Math.PI }, world = {
-    layout, terrain, props, gates, collectibles, home, freeStart: onLane(layout, 5, 92, Math.PI),
+    layout, terrain, props, gates, collectibles, guideline, home, freeStart: onLane(layout, 5, 92, Math.PI),
     medals: Object.fromEntries(layout.routes.map(r => [r.id, medals(r)])),
-    update(camera, dt, t) { terrain.update(camera, dt); props.update?.(dt, { time: t, camera }); },
+    update(camera, dt, t) { terrain.update(camera, dt); props.update?.(dt, { time: t, camera }); gates.update?.(dt); },
     setNight(v) { props.setNight?.(v); },
     /** fraction of the way from a to b that is free of ground and trunks */
     collideCamera: (() => { const o = {}; return (a, b) => { const n = 5; for (let i = 2; i <= n; i++) { const k = i / n, x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k, h = layout.collide(x, z, 0.16, o); if (h && h.depth > 0 && layout.terrainAt(x, z) + 5 > a.y) return Math.max(0.42, k - 0.24); } return 1; }; })(),

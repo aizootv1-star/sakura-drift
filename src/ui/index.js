@@ -83,15 +83,48 @@ export function createUI(root, { store, onAction = () => {} } = {}) {
   const stage = h('div.stage'), feed = h('div.feed', { role: 'status' }), place = h('p.place');
   const turnHint = () => h('div.rotate', {}, icon(ICONS.rotate), h('p', {}, 'Turn your device sideways'), h('button', { type: 'button', tabindex: '-1', onclick: () => hold(false) }, 'To the pause menu'));
   const ui = h('div.ui');
-  const saved = db.get('settings'); if (saved && (!saved.version || saved.version < 3)) { saved.version = 3; saved.quality = 'auto'; }
+  const saved = db.get('settings');
+  if (saved && (!saved.version || saved.version < 4)) {
+    saved.version = 4; saved.quality = 'auto'; saved.driveMode = 'easy';
+    saved.autoLane = true; saved.guideLine = true; saved.fpsCap = 60; saved.steerHelp = 'strong';
+  }
   const prefs = { ...SETTINGS, ...saved }, car = { paint: PAINTS[0].id, rim: RIMS[0].id, ...db.get('garage') };
   setLanguage(prefs.language);
-  let turn = turnHint(), progRef = null;
+  let turn = turnHint(), progRef = null, exitDialog = null;
   let map = normalizeMap({}), cur = null, name = null, hudKind = null, leaving = null;
   const info = {};
   const last = {}; // data of the last visit, so that going back restores a screen
 
-  const emit = (action, payload) => { if (action === 'settings' && payload.key === 'language') { setLanguage(payload.value); turn.replaceWith(turn = turnHint()); } onAction(action, payload); };
+  const closeExit = () => { if (exitDialog) { exitDialog.remove(); exitDialog = null; } };
+  const doExit = () => {
+    closeExit();
+    if (window.SakuraNative?.exitApp) { try { window.SakuraNative.exitApp(); return; } catch {} }
+    if (window.Capacitor?.Plugins?.App?.exitApp) { try { window.Capacitor.Plugins.App.exitApp(); return; } catch {} }
+    toast('Close this tab to exit');
+  };
+  const askExit = () => {
+    if (exitDialog) { closeExit(); return; }
+    exitDialog = h('div.exit-modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Exit game' },
+      h('div.exit-card', {},
+        h('h2', {}, 'Exit Sakura Drift?'),
+        h('p', {}, 'Your coins, rank & cars are saved safely.'),
+        h('div.exit-btns', {},
+          h('button.exit-cancel', { type: 'button', onclick: closeExit }, 'Cancel'),
+          h('button.exit-confirm', { type: 'button', onclick: doExit }, 'Exit Game'))));
+    ui.append(exitDialog);
+  };
+  const backOrExit = () => {
+    if (exitDialog) { closeExit(); return; }
+    if (hudKind && !cur) { emit('pause'); return; }
+    if (name === 'title' || name === 'menu') { askExit(); return; }
+    if (cur?.back) { sound('uiBack'); cur.back(); return; }
+  };
+
+  const emit = (action, payload) => {
+    if (action === 'settings' && payload.key === 'language') { setLanguage(payload.value); turn.replaceWith(turn = turnHint()); }
+    if (action === 'exit') { askExit(); return; }
+    onAction(action, payload);
+  };
   // For actions the game answers after a fade: hide the screen at once and ignore further presses until it answers.
   let sent = 0;
   const send = (action, payload) => { if (sent) return; sent = setTimeout(settle, 4000); stage.classList.add('is-sent'); emit(action, payload); };
@@ -165,7 +198,7 @@ export function createUI(root, { store, onAction = () => {} } = {}) {
   root.append(ui);
 
   return {
-    setScreen, toast,
+    setScreen, toast, askExit, backOrExit,
     callout: (text, tone) => hud.callout?.(text, tone),
     setProgressRef(p) { progRef = p; },
     get screen() { return name; },

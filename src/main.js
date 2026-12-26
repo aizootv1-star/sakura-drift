@@ -65,13 +65,30 @@ async function boot() {
   };
   game = createGame({ engine, world, car, ghostCar, audio, ui, fx, canvas, quality, prog, swapCar });
   window.__game = game; window.__engine = engine; window.__world = world; window.__car = car; window.__fx = fx;
-  window.__sakuraDiag = { version: '2.0.0', plate: prog.plate, level, caps: engine.caps, activeCar: initialCarId };
+  window.__sakuraDiag = { version: '3.0.0', plate: prog.plate, level, caps: engine.caps, activeCar: initialCarId };
+  window.__sakuraBack = () => ui.backOrExit?.();
   game.applyGarage(store.get('garage') || {}); if (losses() > 1) ui.settings.quality = 'auto'; game.applySettings(); if (losses() > 1) { quality.set('lite'); quality.top = 1; } game.setConditions(store.get('conditions') || 'sun');
   step(0.90, 'Sunlight and blossoms'); window.__programs = await engine.warm(k => window.__lost || ui.setProgress(0.90 + 0.07 * k, 'Sunlight and blossoms'));
-  step(0.97, 'The last petals'); for (let i = 0; i < 3; i++) { game.frame(1 / 60); await new Promise(r => setTimeout(r, 0)); }
+  step(0.97, 'The last petals'); for (let i = 0; i < 2; i++) { game.frame(1 / 60); await new Promise(r => setTimeout(r, 0)); }
   step(1, 'Ready'); let last = performance.now(), label = '', busy = 0;
-  const loop = now => { const dt = Math.max(0.001, (now - last) / 1000); last = now; if (!window.__manual) { quality.tick(dt, busy, game.state.mode === 'menu'); game.frame(dt); busy = performance.now() - now; if (quality.label !== label) ui.setInfo({ autoQuality: label = quality.label }); } requestAnimationFrame(loop); };
-  requestAnimationFrame(loop); await new Promise(r => setTimeout(r, 350));
+  // Thermal-aware FPS cap: stops 90/120 Hz phones from running uncapped & overheating!
+  // Also idles down to ~10 Hz when sitting in Pause/Settings so the GPU cools immediately.
+  const loop = now => {
+    requestAnimationFrame(loop);
+    if (window.__manual) return;
+    const cap = game.state.paused && !game.state.photo ? 10 : Number(ui.settings.fpsCap ?? 60);
+    const minMs = cap > 0 ? (1000 / cap) - 1.2 : 0;
+    const elapsed = now - last;
+    if (elapsed < minMs) return;
+    const dt = Math.max(0.001, Math.min(0.1, elapsed / 1000));
+    last = now;
+    if (!(game.state.paused && !game.state.photo)) quality.tick(dt, busy, game.state.mode === 'menu');
+    const t0 = performance.now();
+    game.frame(dt);
+    busy = performance.now() - t0;
+    if (quality.label !== label) ui.setInfo({ autoQuality: label = quality.label });
+  };
+  requestAnimationFrame(loop);
   if (window.__lost) return; if (!params.has('play')) ui.setScreen('title'); for (const [n, p] of early) game.onAction(n, p); game.state.mode = 'menu'; engine.timing = true;
   if (params.has('play')) await game.play({ mode: params.get('play') || 'free', route: params.get('route'), conditions: params.get('w') || 'sun' });
   window.__ready = true; setTimeout(() => losses(0), 600000); // ten good minutes forgive old losses

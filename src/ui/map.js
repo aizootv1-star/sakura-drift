@@ -121,12 +121,13 @@ export function createMinimap(cssSize) {
     const px = 1.9; // metres per css pixel
     for (const pass of [0, 1]) for (const r of map.roads) {
       trace(r.pts); if (r.closed) s.closePath();
-      s.strokeStyle = pass ? (r.minor ? 'rgba(243,242,236,.42)' : 'rgba(243,242,236,.7)') : 'rgba(8,10,9,.5)';
-      s.lineWidth = (r.minor ? 1.6 : 2.6) * px + (pass ? 0 : 3 * px);
+      s.strokeStyle = pass ? (r.minor ? 'rgba(243,242,236,.58)' : 'rgba(255,255,255,.88)') : 'rgba(8,10,9,.78)';
+      s.lineWidth = (r.minor ? 1.8 : 3.0) * px + (pass ? 0 : 3.6 * px);
       s.stroke();
     }
     if (route) {
-      trace(route.pts); s.strokeStyle = '#f04e2e'; s.lineWidth = 3.4 * px; s.stroke();
+      trace(route.pts); s.strokeStyle = 'rgba(0,0,0,.55)'; s.lineWidth = 6.2 * px; s.stroke();
+      trace(route.pts); s.strokeStyle = '#ff6b4a'; s.lineWidth = 4.0 * px; s.stroke();
     }
     lx = 1e9;
   }
@@ -153,14 +154,18 @@ export function createMinimap(cssSize) {
       const u = 1 / zoom;
       if (route) for (let i = 0; i < route.marks.length; i++) {
         if (i && (i < next || next === 0)) continue; // already passed
-        const m = route.marks[i], l = (i === next ? 8 : 5) * u;
-        g.strokeStyle = i === next ? '#f3f2ec' : 'rgba(243,242,236,.55)'; g.lineWidth = (i === next ? 2.5 : 1.5) * u;
+        const m = route.marks[i], l = (i === next ? 9 : 5) * u;
+        if (i === next) {
+          g.strokeStyle = '#28e58b'; g.lineWidth = 2.6 * u;
+          g.beginPath(); g.arc(m.x + x, m.y + z, 7.5 * u, 0, 6.2832); g.stroke();
+        }
+        g.strokeStyle = i === next ? '#ffffff' : 'rgba(243,242,236,.6)'; g.lineWidth = (i === next ? 2.6 : 1.5) * u;
         g.beginPath(); g.moveTo(m.x + x - m.ty * l, m.y + z + m.tx * l); g.lineTo(m.x + x + m.ty * l, m.y + z - m.tx * l); g.stroke();
       }
-      g.fillStyle = '#f3f2ec';
       if (!route) for (const n of map.lanterns) {
-        if (!n.found) continue;
-        g.beginPath(); g.arc(n.x + x, n.y + z, 2.2 * u, 0, 6.2832); g.fill();
+        g.fillStyle = n.found ? 'rgba(243,242,236,.7)' : '#ffc233';
+        g.beginPath(); g.arc(n.x + x, n.y + z, (n.found ? 2.2 : 3.6) * u, 0, 6.2832); g.fill();
+        if (!n.found) { g.strokeStyle = 'rgba(0,0,0,.65)'; g.lineWidth = 1.2 * u; g.stroke(); }
       }
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalCompositeOperation = 'destination-in';

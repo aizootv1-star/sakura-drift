@@ -18,13 +18,32 @@ export function createGates(engine, layout) {
         float stripe=step(.93,u.y)+step(u.y,.05); vec3 col=mix(red,white,max(c*(1.-a),stripe)); if(st<-.5) col=mix(col,vec3(luma(col))*1.2,.75);
         float weave=vnoise(vec2(u.x*420.,u.y*2100.)); s.albedo=col*(.86+.22*weave); s.trans=s.albedo*.75; s.roughness=.9; s.sheen=.3; if(abs(st)<.5) s.emissive=col*(.55+.25*sin(uTime*3.)); }` });
   const meshes = [[pole, wood], [arm, wood], [cloth, fabric]].map(([g, set]) => { const m = new THREE.Mesh(geo(g), set.main); m.userData = { mats: set, castShadow: true, inProbe: true, cascades: [0, 1] }; m.frustumCulled = false; engine.addMesh(m); return m; });
+  // Tall translucent sky beacon hovering over the active next checkpoint so players never lose direction!
+  const beaconGeo = new THREE.CylinderGeometry(0.18, 1.35, 36, 16, 1, true).translate(0, 18, 0);
+  const beaconMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color('#ff5d38') } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'uniform float uTime; uniform vec3 uColor; varying vec2 vUv; void main(){ float fade=pow(1.-vUv.y,2.2)*smoothstep(0.,.06,vUv.y); float pulse=.65+.35*sin(uTime*3.6-vUv.y*12.); float a=fade*pulse*.28; if(a<.005) discard; gl_FragColor=vec4(uColor*(1.+fade),a); }',
+  });
+  const beacon = new THREE.Mesh(beaconGeo, beaconMat);
+  beacon.visible = false; beacon.frustumCulled = false; beacon.renderOrder = 4;
+  engine.addTransparent(beacon);
+  let activeRoute = null;
   const api = {
-    hide() { for (const m of meshes) { m.geometry.instanceCount = 0; m.visible = false; } },
+    hide() { activeRoute = null; beacon.visible = false; for (const m of meshes) { m.geometry.instanceCount = 0; m.visible = false; } },
     show(route) {
+      activeRoute = route;
       let n = 0; route.checkpoints.forEach((c, i) => { for (const side of [1, -1]) { if (n >= MAX) return; const off = c.width / 2 + 0.75, x = c.x + Math.cos(c.heading) * off * side, z = c.z - Math.sin(c.heading) * off * side; inst.set([x, layout.heightAt(x, z) - 0.12, z, 1, c.heading + (side > 0 ? 0 : Math.PI), 0, 0, i], n * 8); n++; } });
       buf.needsUpdate = true; for (const m of meshes) { m.geometry.instanceCount = n; m.visible = true; } api.next(1, false);
     },
-    next(i) { uNext.value = i; },
+    next(i) {
+      uNext.value = i;
+      const c = activeRoute?.checkpoints?.[i];
+      if (c) { beacon.position.set(c.x, layout.heightAt(c.x, c.z), c.z); beacon.visible = true; }
+      else beacon.visible = false;
+    },
+    update(dt) { if (beacon.visible) beaconMat.uniforms.uTime.value += dt; },
   };
   api.hide(); return api;
 }

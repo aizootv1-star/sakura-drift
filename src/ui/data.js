@@ -2,7 +2,7 @@
 // Colours are sRGB hex. `flake` is the tint of the metallic flakes, `metal` how strong they show (0..1).
 
 export const PAINTS = [
-  { id: 'sakura', name: 'Sakura Pearl', text: 'Soft blossom pink with a warm shimmer', srgb: '#e890b0', flake: '#ffe4ef', metal: 0.35, cost: 0 },
+  { id: 'sakura', name: 'Sakura Pearl', text: 'Metallic rose-quartz pearl with warm blossom flake', srgb: '#be5678', flake: '#ffdbe8', metal: 0.72, cost: 0 },
   { id: 'indigo', name: 'Indigo Blue', text: 'Deep dyed midnight blue', srgb: '#1b2d4c', flake: '#5f82b8', metal: 0.5, cost: 0 },
   { id: 'torii', name: 'Torii Red', text: 'The red of the forest shrine gates', srgb: '#c8341c', flake: '#ff9660', metal: 0.25, cost: 0 },
   { id: 'emerald', name: 'Jade Green', text: 'Vibrant mountain jade after rain', srgb: '#166a54', flake: '#66f0c0', metal: 0.5, cost: 0 },
@@ -49,10 +49,10 @@ export const MEDALS = { platinum: 'Platinum', gold: 'Gold', silver: 'Silver', br
 
 /** Defaults for the settings object. Percent values are 0..100, renderScale 50..100. */
 export const SETTINGS = {
-  version: 3, quality: 'auto', renderScale: 100, motionBlur: 60, showFps: false,
-  cameraDistance: 'mid', cameraShake: 50,
+  version: 4, quality: 'auto', renderScale: 100, motionBlur: 55, fpsCap: 60, showFps: false,
+  cameraDistance: 'mid', cameraShake: 45,
   volumeEngine: 80, volumeForest: 70, volumeMusic: 45,
-  steerHelp: 'light', driveMode: 'pro', haptics: true, gears: 'auto', units: 'kmh', language: 'en',
+  steerHelp: 'strong', driveMode: 'easy', autoLane: true, guideLine: true, haptics: true, gears: 'auto', units: 'kmh', language: 'en',
 };
 
 export const QUALITY = [
@@ -67,12 +67,13 @@ export const QUALITY = [
 ];
 
 export const TIPS = [
+  'Tap LANE anytime if you wander off the road — instant recovery!',
+  'Follow the glowing road ribbon: green = fast, gold = curve, red = brake!',
   'Drift through corners to charge your Nitro Boost gauge fast.',
-  'Switch to Easy Mode in Settings for auto-gas and huge thumb paddles.',
+  'Easy Mode keeps Auto-Gas and gentle Auto-Lane Assist on for smooth driving.',
   'Twelve glowing stone lanterns hide across the forest.',
-  'Hit Boost on the straights to unlock bonus speed points and flames.',
-  { keys: true, text: 'Hold Shift or B to fire Nitro Boost.' },
-  { keys: true, text: 'Press F to pause time and snap a photo.' },
+  'Hit Nitro on straights to unlock bonus speed points and flames.',
+  { keys: true, text: 'Press R to snap back onto the lane or Shift for Nitro Boost.' },
   'Keep sliding within 3 seconds to build up to a 10× drift combo.',
 ];
 

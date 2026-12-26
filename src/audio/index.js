@@ -23,24 +23,33 @@
  */
 import { buildGraph, prepareImpulses } from './graph.js';
 
-// 35 ms of buffer: too short to notice, long enough to survive a busy frame.
-const RATE = 48000, curve = v => Math.pow(Math.min(1, Math.max(0, +v || 0)), 1.2);
+// Use native device sample rate + balanced buffer (prevents crackle/dropouts on 44.1 kHz & Bluetooth Android devices).
+const curve = v => Math.pow(Math.min(1, Math.max(0, +v || 0)), 1.2);
 const NUMBERS = ['rpm', 'throttle', 'gear', 'speed', 'forest', 'rain', 'wind', 'water', 'waterPan'];
 
 export function createAudio() {
   const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
-  let ctx = null, graph = null, starting = null, wanted = false, volume = 1, mood = null, since = 1, hit = 0, hitKind = '';
+  let ctx = null, graph = null, sfxBus = null, sfxGain = null, starting = null, wanted = false, volume = 1, mood = null, since = 1, hit = 0, hitKind = '';
   const mix = { engine: 1, world: 1, music: 1, ui: 1 }, packet = { wheels: [0, 1, 2, 3].map(() => ({})) };
   const send = m => graph?.post(m);
 
   async function start() {
-    ctx = new Context({ sampleRate: RATE, latencyHint: 0.035 }); ctx.resume(); // still inside the gesture. Not awaited: without a gesture this promise stays open until unlock()
+    // Omit forced sampleRate so Android/Bluetooth runs cleanly at hardware rate with zero resampling crackle!
+    ctx = new Context({ latencyHint: 0.09 });
+    ctx.resume(); // still inside the gesture.
+    // Dedicated limited SFX bus so chimes never clip or bypass master volume!
+    sfxGain = ctx.createGain();
+    sfxGain.gain.value = curve(volume);
+    sfxBus = ctx.createDynamicsCompressor();
+    sfxBus.threshold.value = -10; sfxBus.knee.value = 6; sfxBus.ratio.value = 12; sfxBus.attack.value = 0.004; sfxBus.release.value = 0.14;
+    sfxBus.connect(sfxGain); sfxGain.connect(ctx.destination);
     graph = await buildGraph(ctx); graph.setVolume(curve(volume)); send({ type: 'mix', mix }); if (mood) send({ type: 'play', mood });
   }
   // A hidden tab gets no frames, so the engine would hang on its last note.
   const onVisibility = () => { if (!ctx || !wanted) return; if (document.hidden) ctx.suspend(); else ctx.resume(); };
   globalThis.document?.addEventListener('visibilitychange', onVisibility);
-  if (Context) setTimeout(() => prepareImpulses(RATE), 0); // not in the click that starts the sound, there it would be a visible hitch
+  // Precompute impulse response at ~48 kHz; if hardware rate differs, buildGraph recomputes cleanly once.
+  if (Context) setTimeout(() => prepareImpulses(ctx?.sampleRate || 48000), 0);
   // Browsers only start sound inside a click, tap or key press. If the first resume() came from elsewhere, the next one of these unlocks it.
   const GESTURES = ['pointerdown', 'pointerup', 'keydown'], unlock = () => { if (ctx && wanted && ctx.state !== 'running' && !document.hidden) ctx.resume(); };
   for (const g of GESTURES) globalThis.document?.addEventListener(g, unlock, true);
@@ -49,13 +58,13 @@ export function createAudio() {
     get state() { return !Context ? 'unavailable' : !graph ? 'off' : ctx.state === 'running' ? 'running' : 'suspended'; },
     get kind() { return graph?.kind || null; },
     get context() { return ctx; },
-    prepare() { if (Context) prepareImpulses(RATE); },
+    prepare() { if (Context) prepareImpulses(ctx?.sampleRate || 48000); },
     async resume() {
       if (!Context) return; wanted = true;
-      try { starting ||= start(); await starting; if (ctx.state !== 'running' && !globalThis.document?.hidden) ctx.resume(); } catch (e) { console.warn('Sound not available:', e.message); starting = null; graph = null; ctx?.close?.(); ctx = null; }
+      try { starting ||= start(); await starting; if (ctx.state !== 'running' && !globalThis.document?.hidden) ctx.resume(); } catch (e) { console.warn('Sound not available:', e.message); starting = null; graph = null; sfxBus = sfxGain = null; ctx?.close?.(); ctx = null; }
     },
     suspend() { wanted = false; return ctx?.suspend(); },
-    setMaster(v) { volume = v; graph?.setVolume(curve(v)); },
+    setMaster(v) { volume = v; graph?.setVolume(curve(v)); if (sfxGain && ctx) sfxGain.gain.setTargetAtTime(curve(v), ctx.currentTime, 0.025); },
     setMix(m) { const out = {}; for (const k in mix) if (m[k] != null) mix[k] = out[k] = curve(m[k]); send({ type: 'mix', mix: out }); },
     update(dt, s) {
       if (s.impact > hit) { hit = s.impact; hitKind = s.impactKind || ''; } since += dt; if (!graph || since < 0.0075) return; since = 0;
@@ -65,27 +74,28 @@ export function createAudio() {
     },
     /** Connects an AnalyserNode or any other node to the finished signal. */
     tap(node) { graph?.output.connect(node); },
-    /** Lightweight WebAudio arcade chimes for coins, nitro orbs, big air & boost start (zero MP3s!). */
+    /** Lightweight WebAudio arcade chimes routed through master limiter & volume curve (zero clipping!). */
     chime(kind) {
-      if (!ctx || ctx.state !== 'running') return;
+      if (!ctx || ctx.state !== 'running' || !sfxBus) return;
       try {
         const now = ctx.currentTime, g = ctx.createGain(), o = ctx.createOscillator();
         const presets = {
-          coin: [880, 1320, 0.14, 'triangle', 0.085],
-          orb: [523, 1046, 0.28, 'sine', 0.10],
-          boost: [160, 420, 0.32, 'sawtooth', 0.045],
-          air: [440, 880, 0.26, 'triangle', 0.09],
-          mission: [660, 1320, 0.38, 'triangle', 0.10],
-          driftTier: [587, 988, 0.18, 'sine', 0.07],
+          coin: [880, 1320, 0.14, 'triangle', 0.11],
+          orb: [523, 1046, 0.28, 'sine', 0.13],
+          boost: [160, 420, 0.30, 'sawtooth', 0.055],
+          air: [440, 880, 0.26, 'triangle', 0.11],
+          mission: [660, 1320, 0.36, 'triangle', 0.12],
+          driftTier: [587, 988, 0.18, 'sine', 0.09],
         };
         const [f0, f1, dur, type, amp] = presets[kind] || presets.coin;
         o.type = type; o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(f1, now + dur * 0.72);
-        g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(amp * Math.max(0.2, volume), now + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-        o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + dur + 0.02);
+        g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(amp * Math.max(0.25, mix.ui), now + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        o.connect(g); g.connect(sfxBus); o.start(now); o.stop(now + dur + 0.02);
+        o.onended = () => { o.disconnect(); g.disconnect(); };
       } catch {}
     },
     oneShot(name, amount) { send({ type: 'shot', name, amount }); },
     music: { play(m = 'menu') { mood = m; send({ type: 'play', mood }); }, stop() { mood = null; send({ type: 'stop' }); } },
-    destroy() { globalThis.document?.removeEventListener('visibilitychange', onVisibility); for (const g of GESTURES) globalThis.document?.removeEventListener(g, unlock, true); wanted = false; ctx?.close(); ctx = graph = null; },
+    destroy() { globalThis.document?.removeEventListener('visibilitychange', onVisibility); for (const g of GESTURES) globalThis.document?.removeEventListener(g, unlock, true); wanted = false; sfxBus = sfxGain = null; ctx?.close(); ctx = graph = null; },
   };
 }

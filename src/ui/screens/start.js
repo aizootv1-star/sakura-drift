@@ -1,37 +1,54 @@
-// Loading, title, main menu and pause.
-import { h } from '../dom.js';
+// Loading (AAA hero splash artwork), 1-Tap Title screen, Main menu and Pause.
+import { h, icon } from '../dom.js';
 import { t } from '../lang.js';
-import { wordmark } from '../brand.js';
+import { wordmark, mark, ICONS } from '../brand.js';
 import { MODES, TIPS } from '../data.js';
 import { entry, hints } from '../widgets.js';
 import { createLeaves } from '../leaves.js';
+import { SPLASH_DATA_URL } from '../splash-asset.js';
 
-/** data: { progress, label, tip }. A label that ends like a sentence means that loading has stopped, it is then shown as a message. */
+/** data: { progress, label, tip }. A label that ends like a sentence means loading has stopped. */
 export function loading(ctx, { progress = 0, label = '', tip } = {}) {
-  const canvas = h('canvas.leaves'), bar = h('i'), text = h('span', {}, label), num = h('span.num');
-  // The tip changes with every start without needing randomness.
+  const bar = h('i'), text = h('span', {}, label), num = h('span.num');
   const tips = TIPS.filter(tip => !tip.keys || ctx.input() !== 'touch').map(tip => tip.text || tip), n = (ctx.store.get('starts') || 0) % tips.length;
   ctx.store.set('starts', n + 1);
   const track = h('div.bar', { role: 'progressbar', 'aria-label': 'Loading progress' }, bar);
-  const box = h('div.load', {}, h('div.word', { html: wordmark() }), track, h('p.state', {}, text, num), h('p.tip', {}, tip || tips[n]));
-  const el = h('section.screen.s-loading', { 'aria-label': 'Loading' }, canvas, box);
-  const leaves = createLeaves(canvas);
+  const heroBg = h('img.splash-bg', { src: SPLASH_DATA_URL, alt: '', decoding: 'sync' });
+  const petals = h('div.splash-petals', { 'aria-hidden': 'true' },
+    Array.from({ length: 14 }, (_, i) => h('i.petal', { style: `--i:${i};left:${(i * 7.3 + 4) % 96}%;animation-delay:${-(i * 0.85)}s;animation-duration:${5.5 + (i % 5) * 1.1}s` })));
+  const box = h('div.load', {},
+    h('div.load-brand', {}, h('div.emblem', { html: mark('mark') }), h('div.word', { html: wordmark() })),
+    track,
+    h('p.state', {}, text, num),
+    h('p.tip', {}, tip || tips[n]));
+  const el = h('section.screen.s-loading', { 'aria-label': 'Loading' }, heroBg, h('div.splash-scrim'), petals, box);
   const set = (p, l) => {
     bar.style.transform = `scaleX(${p})`;
     num.textContent = Math.round(p * 100) + ' %';
     track.setAttribute('aria-valuenow', Math.round(p * 100));
     if (l != null) { text.textContent = t(l); box.classList.toggle('is-stopped', /[.!]$/.test(l)); }
-    leaves.set(p);
   };
   set(progress, label);
-  return { el, progress: set, jump: leaves.jump, dispose: leaves.destroy };
+  return { el, progress: set, jump: () => {}, dispose: () => {} };
 }
 
 export function title(ctx) {
-  const el = h('section.screen.s-title', { 'aria-label': 'Title' },
-    h('div.word', { html: wordmark() }),
-    h('p.press', {}, h('span.no-touch', {}, 'Press any key'), h('span.for-touch', {}, 'Tap to start')));
-  return { el, any: key => { if (key === 'Escape' || key === 'Tab') return false; ctx.emit('start'); ctx.go('menu'); return true; } };
+  const quickPlay = () => ctx.send('quickPlay');
+  const playBtn = h('button.hero-play', { type: 'button', 'data-f': true, onclick: e => { e.stopPropagation(); quickPlay(); } },
+    h('span.hp-label', {}, 'TAP TO PLAY'), icon(ICONS.arrow));
+  const pill = (label, fn) => h('button.title-pill', { type: 'button', onclick: e => { e.stopPropagation(); ctx.emit('start'); fn(); } }, label);
+  const exitPill = h('button.title-pill.is-exit', { type: 'button', onclick: e => { e.stopPropagation(); ctx.emit('exit'); } }, 'EXIT');
+  const pills = h('div.title-pills', {},
+    pill('Routes', () => ctx.go('routes', { mode: 'time' })),
+    pill('Drift', () => ctx.go('routes', { mode: 'drift' })),
+    pill('Garage', () => ctx.go('garage')),
+    pill('Weather', () => ctx.go('conditions', { mode: 'free' })),
+    pill('Settings', () => ctx.go('settings')),
+    exitPill);
+  const el = h('section.screen.s-title', { 'aria-label': 'Title', onclick: quickPlay },
+    h('div.title-brand', {}, h('div.word', { html: wordmark() }), h('p.title-sub', {}, 'PLATE 0407 · PHOTOREAL TOUGE')),
+    h('div.title-cta', {}, playBtn, pills));
+  return { el, first: playBtn, any: key => { if (key === 'Escape' || key === 'Tab') return false; quickPlay(); return true; } };
 }
 
 function list(items, line) {
@@ -57,7 +74,8 @@ export function menu(ctx, { focus = 0 } = {}) {
     [MODES.time.name, () => ctx.go('routes', { mode: 'time' }), t(MODES.time.text) + '.'],
     [MODES.drift.name, () => ctx.go('routes', { mode: 'drift' }), t(MODES.drift.text) + '.'],
     ['Garage', () => ctx.go('garage'), 'Cars, paints and rims — Plate 0407.'],
-    ['Settings', () => ctx.go('settings'), 'Easy/Kids mode, quality, sound & licenses.'],
+    ['Settings', () => ctx.go('settings'), 'FPS cap, Easy/Kids mode, Auto-Lane, sound & licenses.'],
+    ['Exit Game', () => ctx.emit('exit'), 'Save progress and quit Sakura Drift.'],
   ], line);
   const el = h('section.screen.s-menu', { 'aria-label': 'Main menu' }, h('div.word', { html: wordmark() }), meta, h('div.foot', {}, nav, line), hints(['ok', 'Select']));
   return { el, first: nav.children[focus], back: () => ctx.go('title') };
@@ -72,7 +90,8 @@ export function pause(ctx, { mode = 'free', name = '' } = {}) {
     ['Photo mode', () => ctx.emit('photo', { open: true })],
     ['Settings', () => ctx.go('settings', { from: 'pause' })],
     mode !== 'free' && ['Other route', () => { ctx.emit('quit', { to: 'routes' }); ctx.go('routes', { mode }); }],
-    ['To the main menu', () => { ctx.emit('quit', { to: 'menu' }); ctx.go('menu'); }],
+    ['Main menu', () => { ctx.emit('quit', { to: 'menu' }); ctx.go('menu'); }],
+    ['Exit Game', () => ctx.emit('exit')],
   ].filter(Boolean);
   const next = mode === 'free' && ctx.nextLantern()?.hint;
   const el = h('section.screen.s-pause', { 'aria-label': 'Pause' },

@@ -72,8 +72,9 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
       world.collectibles?.reset?.();
       world.collectibles?.setVisible?.(true);
       setConditions(conditions || g.cond); ghostCar && (ghostCar.root.visible = false); g.drift.reset(); g.race = null; g.countdown = null; g.hudOff = false; g.missed = 0; g.kind = mode; g.sections = []; g.coinStreak = 0; g.coinT = 0; g.maxAir = 0; g.speedHit = 0;
-      if (mode === 'free') { place(world.freeStart || home); }
-      else { const R = layout.routes.find(r => r.id === route) || layout.routes[0]; g.race = createRace(R, mode === 'time' ? store.get('ghost:' + R.id) : null); place(R.start); g.countdown = 3.4; world.gates?.show(R); }
+      if (mode === 'free') { place(world.freeStart || home); world.guideline?.showFree?.(); }
+      else { const R = layout.routes.find(r => r.id === route) || layout.routes[0]; g.race = createRace(R, mode === 'time' ? store.get('ghost:' + R.id) : null); place(R.start); g.countdown = 3.4; world.gates?.show(R); world.guideline?.showRoute?.(R); }
+      world.guideline?.setEnabled?.(settings().guideLine !== false);
       if (mode === 'free') world.gates?.hide();
       cams.set(g.view || 'chase'); g.mode = 'drive'; g.paused = false; ui.showHud(mode, { route }); input.enable(true); g.lastCount = 4; g.rev = 0; g.music('drive');
     });
@@ -110,12 +111,12 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
   }
   const nextGoal = (v, m, mode) => { for (const k of ['bronze', 'silver', 'gold']) if (mode === 'time' ? v > m[k] : v < m[k]) return { medal: k, value: m[k] }; return null; };
 
-  function pause() { if (g.mode !== 'drive' || g.paused) return; g.paused = true; engine.post.reset = true; input.enable(false); ui.setScreen('pause', { mode: g.kind, name: g.race ? g.race.route.name : spot() }); }
-  function resume() { g.paused = false; g.hudOff = false; g.photo = null; engine.post.settings.dof = null; engine.post.settings.exposure = 1; cams.orbit.roll = 0; ui.showHud(g.kind, { route: g.race?.route.id }); input.enable(true); engine.post.reset = true; }
+  function pause() { if (g.mode !== 'drive' || g.paused) return; g.paused = true; engine.post.reset = true; input.enable(false); audio.suspend?.(); ui.setScreen('pause', { mode: g.kind, name: g.race ? g.race.route.name : spot() }); }
+  function resume() { g.paused = false; g.hudOff = false; g.photo = null; engine.post.settings.dof = null; engine.post.settings.exposure = 1; cams.orbit.roll = 0; audio.resume?.(); ui.showHud(g.kind, { route: g.race?.route.id }); input.enable(true); engine.post.reset = true; }
   function resetCar() { const p = g.race ? g.race.resetPose() : nearestPose(); place(p); ui.toast('Back on the lane', { icon: 'reset' }); }
   function nearestPose() { const r = layout.nearestRoad(st.pos[0], st.pos[2]); if (!r?.road) return home; const R = r.road, i = Math.max(0, Math.min(R.n - 1, Math.round(r.s / R.step))); const h = Math.atan2(R.tx[i], R.tz[i]), a = Math.abs(Math.atan2(Math.sin(h - heading()), Math.cos(h - heading()))); return { x: R.x[i], z: R.z[i], heading: a > Math.PI / 2 ? h + Math.PI : h }; }
 
-  function toMenu(to = 'menu') { return cut(async () => { g.mode = 'menu'; g.countdown = null; g.rev = 0; g.race = null; g.kind = null; g.photo = null; g.paused = false; world.gates?.hide(); world.collectibles?.setVisible?.(false); ghostCar && (ghostCar.root.visible = false); engine.post.settings.dof = null; engine.post.settings.exposure = 1; atHome(to); input.enable(false); audio.oneShot('uiBack'); g.music('menu'); }); }
+  function toMenu(to = 'menu') { return cut(async () => { g.mode = 'menu'; g.countdown = null; g.rev = 0; g.race = null; g.kind = null; g.photo = null; g.paused = false; world.gates?.hide(); world.guideline?.hide?.(); world.collectibles?.setVisible?.(false); ghostCar && (ghostCar.root.visible = false); engine.post.settings.dof = null; engine.post.settings.exposure = 1; atHome(to); input.enable(false); audio.resume?.(); audio.oneShot('uiBack'); g.music('menu'); }); }
   const CAMS = { title: { yaw: 1.56, pitch: 0.24, dist: 6.9, fov: 44, shift: 0.25, auto: 0.008 }, menu: { yaw: 0.72, pitch: 0.075, dist: 5.6, fov: 44, shift: -1.15, auto: 0.02 }, garage: { yaw: 0.95, pitch: 0.12, dist: 5.4, fov: 42, shift: -0.95, auto: 0.09 }, routes: { yaw: 2.3, pitch: 0.16, dist: 7.4, fov: 44, shift: -1.2, auto: 0.02 }, conditions: { yaw: 2.75, pitch: 0.12, dist: 7.8, fov: 48, shift: -1.0, auto: 0.02 }, settings: { yaw: 0.72, pitch: 0.075, dist: 5.6, fov: 44, shift: -1.15, auto: 0.02 } };
   function menuCam(name, smooth = false) { const c = CAMS[name]; if (!c) return; if (smooth) g.camTo = { ...c }; else { Object.assign(cams.orbit, c); g.camTo = null; } }
 
@@ -141,8 +142,10 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
 
   function onAction(name, p = {}) {
     if (name === 'start') { audio.resume?.(); g.music('menu'); g.want = 'menu'; cut(() => atHome(g.want)); }
+    else if (name === 'quickPlay') { audio.resume?.(); play({ mode: 'free', conditions: g.cond }); }
+    else if (name === 'laneReset') { if (g.mode === 'drive' && !g.paused) { resetCar(); buzz(16); } }
     else if (name === 'screen') { if (g.mode === 'menu') { g.want = p.name; if (p.name === 'title') cut(onBridge); else if (!g.bridge) menuCam(p.name, true); } else if (p.name === 'garage') menuCam('garage'); }
-    else if (name === 'play') play(p); else if (name === 'pause') pause(); else if (name === 'resume') resume();
+    else if (name === 'play') { audio.resume?.(); play(p); } else if (name === 'pause') pause(); else if (name === 'resume') resume();
     else if (name === 'restart') play({ mode: g.kind, route: g.race?.route.id, conditions: g.cond }); else if (name === 'reset') { resume(); resetCar(); }
     else if (name === 'quit') toMenu(p.to); else if (name === 'settings') applySettings();
     else if (name === 'garage') applyGarage(p); else if (name === 'car' && swapCar) swapCar(p.id); else if (name === 'conditions') { if (g.cond !== p.id) setConditions(p.id); }
@@ -152,7 +155,7 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
     else if (name === 'touch') { Object.assign(input.touch, p, { active: true }); }
   }
   function applySettings() {
-    const s = settings(); audio.setMix({ engine: s.volumeEngine / 100, world: s.volumeForest / 100, music: s.volumeMusic / 100, ui: 0.8 }); quality.apply(s); cams.distanceScale = { near: 0.88, mid: 1, far: 1.22 }[s.cameraDistance] ?? 1; g.shake = s.cameraShake / 50;
+    const s = settings(); audio.setMix({ engine: s.volumeEngine / 100, world: s.volumeForest / 100, music: s.volumeMusic / 100, ui: 0.8 }); quality.apply(s); world.guideline?.setEnabled?.(s.guideLine !== false); cams.distanceScale = { near: 0.88, mid: 1, far: 1.22 }[s.cameraDistance] ?? 1; g.shake = s.cameraShake / 50;
     engine.post.settings.motionBlur = (s.motionBlur / 100) * 0.48; const help = { off: 0, none: 0, light: 0.75, strong: 1, full: 1 }[s.steerHelp] ?? 0.75; Object.assign(vehicle.aids, help ? { countersteer: help, stability: 0.5 + help * 0.5, traction: 1 } : { countersteer: 0.25, stability: 0.25, traction: 0.9 }); // "Off" keeps a rest of help, without any the car cannot be held with keys
   }
   function applyGarage(p) { const a = PAINTS.find(x => x.id === p.paint) || PAINTS[0], r = RIMS.find(x => x.id === p.rim) || RIMS[0]; car.setPaint(a); car.setRim(r.srgb); engine.post.reset = false; }
@@ -165,7 +168,7 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
     if (g.lit) { g.lit.t += dt; world.props?.setLantern?.(g.lit.i, Math.min(1, g.lit.t / 1.6)); if (g.lit.t > 1.6) g.lit = null; }
   }
 
-  const hud = { speed: 0, rpm: 0, rpmMax: 9000, redline: 8500, gear: 1, x: 0, z: 0, heading: 0, time: 0, delta: null, progress: 0, checkpoint: 0, countdown: null, wrongWay: false, boost: 100, boosting: false, coins: 0, rank: 1, fps: 60, drift: { score: 0, chain: 0, multiplier: 1, hold: 0, angle: 0 } };
+  const hud = { speed: 0, rpm: 0, rpmMax: 9000, redline: 8500, gear: 1, x: 0, z: 0, heading: 0, time: 0, delta: null, progress: 0, checkpoint: 0, countdown: null, wrongWay: false, boost: 100, boosting: false, coins: 0, rank: 1, fps: 60, turnAhead: null, gateInfo: '', drift: { score: 0, chain: 0, multiplier: 1, hold: 0, angle: 0 } };
   const snd = { rpm: 900, throttle: 0, gear: 1, speed: 0, wheels: st.wheels, impact: 0, airborne: false, cameraMode: 'chase', forest: 1, rain: 0, wind: 0.4, paused: false }; const gp = { x: 0, z: 0, heading: 0 };
   let wasGear = 1, wasBoost = false, fpsEma = 60; g.fade = 0; g.fadeTo = 1; g.coinStreak = 0; g.coinT = 0; g.maxAir = 0; g.speedHit = 0; world.collectibles?.setVisible?.(false);
 
@@ -174,6 +177,22 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
     inp.autoGears = settings().gears !== 'manual' || input.device === 'touch' || easy;
     const driving = g.mode === 'drive' && !g.paused;
     if (driving && easy && g.countdown === null && inp.brake < 0.2 && inp.handbrake < 0.2) inp.throttle = Math.max(inp.throttle, 0.88);
+    // Gentle Auto-Lane Assist: softly guides the car back toward the road center if it wanders off-shoulder
+    // while driving forward (never fights deliberate corner drifts or active hard steering!).
+    if (driving && settings().autoLane !== false && g.countdown === null && st.speed > 4.5 && Math.abs(inp.steer) < 0.2) {
+      const nr = layout.nearestRoad(st.pos[0], st.pos[2]);
+      if (nr?.road && (nr.edge ?? 0) > 0.3) {
+        const R = nr.road, idx = Math.max(0, Math.min(R.n - 1, nr.index));
+        const dx = R.x[idx] - st.pos[0], dz = R.z[idx] - st.pos[2];
+        const distCenter = Math.hypot(dx, dz) || 1;
+        const hNow = heading(), roadH = Math.atan2(R.tx[idx], R.tz[idx]);
+        const dirH = Math.cos(roadH - hNow) >= 0 ? roadH : roadH + Math.PI;
+        const targetX = R.x[idx] + Math.sin(dirH) * 9, targetZ = R.z[idx] + Math.cos(dirH) * 9;
+        const wantH = Math.atan2(targetX - st.pos[0], targetZ - st.pos[2]);
+        const err = Math.atan2(Math.sin(wantH - hNow), Math.cos(wantH - hNow));
+        inp.steer = Math.max(-0.55, Math.min(0.55, inp.steer + err * Math.min(1.1, distCenter * 0.16)));
+      }
+    }
     if (driving || g.mode === 'result') {
       if (g.countdown !== null) { g.countdown -= dt; const c = Math.ceil(g.countdown); if (c !== g.lastCount) { g.lastCount = c; audio.oneShot(c > 0 ? 'countdown' : 'go'); } g.rev += (inp.throttle - g.rev) * Math.min(1, dt * 6); inp.throttle = 0; inp.brake = 0; inp.handbrake = 1; inp.boost = 0; inp.steer = 0; if (g.countdown <= 0) { g.countdown = null; g.race.start(); } }
       if (g.mode === 'result') { inp.throttle = 0; inp.brake = 0.7; inp.steer = 0; inp.boost = 0; inp.handbrake = Math.abs(st.speed) < 2 ? 1 : 0; }
@@ -216,7 +235,7 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
         });
       }
       if (st.impact > 1.2) { cams.addShake(Math.min(1, st.impact * 0.09) * g.shake); buzz(Math.min(45, Math.round(st.impact * 5))); input.rumble(st.impact * 0.12, st.impact * 0.08, 140); }
-      if (vehicle.isStuck && driving && (g.stuckT = (g.stuckT || 0) + dt) > 2.5) { g.stuckT = 0; resetCar(); } else if (!vehicle.isStuck) g.stuckT = 0;
+      if (vehicle.isStuck && driving && (g.stuckT = (g.stuckT || 0) + dt) > 1.8) { g.stuckT = 0; resetCar(); } else if (!vehicle.isStuck) g.stuckT = 0;
       if (st.gear !== wasGear) { if (st.gear > 0 && wasGear > 0) audio.oneShot('shift'); wasGear = st.gear; }
       if (driving && g.race && g.countdown === null) { const ev = g.race.update(dt, v.pos[0], v.pos[2], heading(), v.speed); if (ev === 'checkpoint') { audio.oneShot('checkpoint'); vehicle.addBoost(20); buzz(16); prog?.award(25, 20); world.gates?.next(g.race.next); } if (ev === 'finish') finish(); else if (g.race.missed && g.race.off < 8 && g.missed !== g.race.next) { g.missed = g.race.next; ui.toast(input.device === 'keyboard' ? 'Gate missed. R puts you in front of it.' : 'Gate missed. Reset puts you in front of it.', { icon: 'reset' }); } }
       if (driving && st.boosting && prog) { const doneM = prog.track('boostSec', dt); for (const m of doneM) { audio.chime?.('mission'); ui.toast(`Mission done: +${m.reward} coins`, { icon: 'coin' }); } }
@@ -245,10 +264,13 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
     car.driver.visible = !(driving && cams.state.view === 'cockpit');
 
     fx?.update(g.paused ? 0 : dt, cams.camera, st); world.update(cams.camera, dt, g.time);
+    if (driving) world.guideline?.update?.(g.paused ? 0 : dt, st.pos[0], st.pos[1], st.pos[2]);
     const rpm = g.countdown === null ? st.rpm : 950 + g.rev * 6900; snd.rpm = rpm; snd.throttle = g.countdown === null ? st.throttle : g.rev; snd.gear = st.gear; snd.speed = Math.abs(st.speed); snd.impact = st.impact; snd.airborne = st.airborne; snd.cameraMode = !driving ? 'cinematic' : cams.state.view === 'cockpit' || cams.state.view === 'bonnet' ? 'cockpit' : 'chase'; snd.condition = g.cond; snd.impactKind = st.impactKind; { const w = world.creekNear(st.pos[0], st.pos[2]), m = cams.camera.matrixWorld.elements; snd.water = w.near; const dx = w.x - m[12], dz = w.z - m[14]; snd.waterPan = (dx * m[0] + dz * m[2]) / Math.max(4, Math.hypot(dx, dz)); } snd.rain = g.cond === 'rain' ? 1 : 0; snd.wind = G.uWind.value.z; snd.paused = g.paused; snd.forest = world.forestAt?.(st.pos[0], st.pos[2]) ?? 0.8; audio.update(dt, snd);
     fpsEma += (Math.min(120, 1 / Math.max(dt, 0.004)) - fpsEma) * 0.1;
     if (g.mode === 'drive' && !g.paused) {
-      hud.speed = Math.abs(st.speed); hud.rpm = rpm; hud.gear = g.countdown === null ? st.gear : 1; hud.x = st.pos[0]; hud.z = st.pos[2]; hud.heading = heading(); const r = g.race; hud.time = r ? r.time : 0; hud.delta = r ? r.delta : null; hud.progress = r ? r.progress : 0; hud.checkpoint = r ? r.next : 0; hud.countdown = g.countdown === null ? null : Math.max(0, Math.ceil(g.countdown)); hud.wrongWay = r ? r.wrongWay : false; hud.boost = st.boost ?? 100; hud.boosting = !!st.boosting; hud.coins = prog?.coins ?? 0; hud.rank = prog?.rank.level ?? 1; hud.fps = Math.round(fpsEma); const d = g.drift.state; hud.drift.score = d.score; hud.drift.chain = d.chain; hud.drift.multiplier = d.multiplier; hud.drift.hold = d.hold; hud.drift.angle = d.angle; ui.update(hud);
+      hud.speed = Math.abs(st.speed); hud.rpm = rpm; hud.gear = g.countdown === null ? st.gear : 1; hud.x = st.pos[0]; hud.z = st.pos[2]; hud.heading = heading(); const r = g.race; hud.time = r ? r.time : 0; hud.delta = r ? r.delta : null; hud.progress = r ? r.progress : 0; hud.checkpoint = r ? r.next : 0; hud.countdown = g.countdown === null ? null : Math.max(0, Math.ceil(g.countdown)); hud.wrongWay = r ? r.wrongWay : false; hud.boost = st.boost ?? 100; hud.boosting = !!st.boosting; hud.coins = prog?.coins ?? 0; hud.rank = prog?.rank.level ?? 1; hud.fps = Math.round(fpsEma); hud.turnAhead = world.guideline?.getTurnAhead?.(st.pos[0], st.pos[2], hud.heading) || null;
+      if (r) { const cp = r.route.checkpoints[r.next]; const dm = cp ? Math.round(Math.hypot(cp.x - st.pos[0], cp.z - st.pos[2])) : 0; hud.gateInfo = `GATE ${r.next === 0 ? r.route.checkpoints.length : r.next}/${r.route.checkpoints.length} · ${dm}m`; } else hud.gateInfo = '';
+      const d = g.drift.state; hud.drift.score = d.score; hud.drift.chain = d.chain; hud.drift.multiplier = d.multiplier; hud.drift.hold = d.hold; hud.drift.angle = d.angle; ui.update(hud);
     }
     // fades run on real time
     g.fade += Math.sign(g.fadeTo - g.fade) * Math.min(Math.abs(g.fadeTo - g.fade), dt * 3.4); engine.post.final.u.uFade.value = g.fade * g.fade * (3 - 2 * g.fade); if (g.fade <= 0 && g.onBlack) { const f = g.onBlack; g.onBlack = null; f(); }

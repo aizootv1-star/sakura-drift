@@ -89,31 +89,85 @@ jobs:
               t = t.replace("<application", '<uses-permission android:name="android.permission.VIBRATE" />\n    <application', 1)
           mf.write_text(t)
 
-          # 3. MainActivity.java -> immersive edge-to-edge fullscreen + keep screen on
+          # 3. MainActivity.java -> immersive edge-to-edge fullscreen + Back intercept + edge-swipe exclusion + native exit
           ma = pathlib.Path("android/app/src/main/java/com/sakuradrift/game/MainActivity.java")
           if ma.exists():
               ma.write_text('''package com.sakuradrift.game;
 
+          import android.graphics.Rect;
+          import android.os.Build;
           import android.os.Bundle;
           import android.view.View;
           import android.view.WindowManager;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import androidx.activity.OnBackPressedCallback;
           import androidx.core.view.WindowCompat;
           import androidx.core.view.WindowInsetsCompat;
           import androidx.core.view.WindowInsetsControllerCompat;
           import com.getcapacitor.BridgeActivity;
+          import java.util.Arrays;
 
           public class MainActivity extends BridgeActivity {
+              private final class SakuraNativeBridge {
+                  @JavascriptInterface
+                  public void exitApp() {
+                      runOnUiThread(() -> {
+                          if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask();
+                          else finishAffinity();
+                      });
+                  }
+              }
+
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                   hideSystemBars();
+                  setupWebViewGuards();
+                  getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                      @Override
+                      public void handleOnBackPressed() {
+                          WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+                          if (wv != null) {
+                              wv.evaluateJavascript("window.__sakuraBack ? window.__sakuraBack() : false", null);
+                          }
+                      }
+                  });
               }
+
+              private void setupWebViewGuards() {
+                  if (getBridge() == null) return;
+                  WebView wv = getBridge().getWebView();
+                  if (wv == null) return;
+                  wv.addJavascriptInterface(new SakuraNativeBridge(), "SakuraNative");
+                  WebSettings ws = wv.getSettings();
+                  ws.setDomStorageEnabled(true);
+                  ws.setMediaPlaybackRequiresUserGesture(false);
+                  ws.setCacheMode(WebSettings.LOAD_DEFAULT);
+                  wv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+                  // Prevent accidental Android edge-swipe Back gesture while steering!
+                  wv.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or_, ob) -> {
+                      if (Build.VERSION.SDK_INT >= 29) {
+                          int w = r - l, h = b - t;
+                          int edge = Math.round(48 * getResources().getDisplayMetrics().density);
+                          int maxExclH = Math.round(196 * getResources().getDisplayMetrics().density);
+                          int y0 = Math.max(0, h - Math.min(Math.round(h * 0.55f), maxExclH));
+                          v.setSystemGestureExclusionRects(Arrays.asList(
+                              new Rect(0, y0, Math.min(edge, w / 4), h),
+                              new Rect(Math.max(0, w - edge), y0, w, h)
+                          ));
+                      }
+                  });
+              }
+
               @Override
               public void onWindowFocusChanged(boolean hasFocus) {
                   super.onWindowFocusChanged(hasFocus);
                   if (hasFocus) hideSystemBars();
               }
+
               private void hideSystemBars() {
                   WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
                   WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
@@ -121,7 +175,7 @@ jobs:
                       c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
                       c.hide(WindowInsetsCompat.Type.systemBars());
                   }
-                  if (android.os.Build.VERSION.SDK_INT < 30) {
+                  if (Build.VERSION.SDK_INT < 30) {
                       View d = getWindow().getDecorView();
                       d.setSystemUiVisibility(
                           View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
@@ -132,7 +186,7 @@ jobs:
               }
           }
           ''')
-          print("Android project configured for API 36, landscape, immersive & WebGL2.")
+          print("Android project configured for API 36, landscape, Back intercept, edge-swipe guard, native exit & WebGL2.")
           PY
 
       - name: Build Debug APK (direct phone install test)
@@ -183,4 +237,4 @@ jobs:
           gh release delete "$TAG" -y || true
           gh release create "$TAG" out/* \
             --title "Sakura Drift Android ($TAG)" \
-            --notes "SAKURA DRIFT v2.0 — Test APK (sakura-drift-test.apk) and Play Store AAB (sakura-drift-playstore.aab) built with targetSdk 36, custom Sakura icons, landscape fullscreen, Nitro Boost, 3D Coins & Boost Orbs, Lantern Compass, Big Air jumps, Kaze V12 (0407) + Kuro GT (04-07), Easy/Kids & Pro controls, and mobile auto-quality."
+            --notes "SAKURA DRIFT v3.0 — Restored photoreal Komorebi sunbeams/AO/shadows on flagship phones, thermal FPS cap (30/60/Max), Nano Banana hero splash & icon, 1-Tap PLAY launch, 3D curvature-colored racing guide ribbon, sky checkpoint beacons, turn alerts, always-visible LANE reset button + Auto-Lane Assist, embossed 3D metallic Sakura gold medallions & aero nitro capsules, fixed audio rate/limiter, Android Back intercept + edge-swipe exclusion + Exit Game button."

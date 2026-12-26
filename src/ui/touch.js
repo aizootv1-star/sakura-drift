@@ -39,11 +39,13 @@ export function createTouch(emit, onPause, settings) {
   const boostBtn = pedal('boost', 'Nitro Boost', 'boost', h('span.b-inner', {}, boostFill, icon(ICONS.boost), h('span.b-lbl', {}, 'NITRO')), 20);
   const tap = (name, label, svg, fn) => h('button.tap.is-' + name, { type: 'button', 'aria-label': label, onclick: () => { buzz(10); fn(); } }, icon(svg));
 
+  const laneTap = h('button.tap.is-lane', { type: 'button', 'aria-label': 'Reset to lane', onclick: () => { buzz(12); emit('laneReset'); } }, icon(ICONS.reset), h('span.lane-lbl', {}, 'LANE'));
   const el = h('div.touch', {}, steer, easyL, easyR,
     pedal('hand', 'Handbrake', 'handbrake', icon(ICONS.handbrake), 12),
     pedal('brake', 'Brake', 'brake', ribs(3), 8),
     pedal('gas', 'Throttle', 'throttle', ribs(5), 8),
     boostBtn,
+    laneTap,
     tap('camera', 'Change camera', ICONS.camera, () => emit('camera')),
     tap('pause', 'Pause', ICONS.pause, onPause));
 

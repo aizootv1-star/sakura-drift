@@ -38,6 +38,12 @@ export function createHud({ emit, settings, onPause }) {
   const lArrow = h('i.l-arrow'), lDist = document.createTextNode('');
   const compass = h('div.lantern-compass', { 'aria-hidden': 'true' }, icon(ICONS.lantern), lArrow, h('span.l-dist', {}, lDist));
 
+  // Upcoming turn warning badge (↰ LEFT · 70m / ↪ HAIRPIN · 45m) + active gate distance chip
+  const turnIcon = document.createTextNode(''), turnText = document.createTextNode('');
+  const turnEl = h('div.turn-alert', { 'aria-hidden': 'true' }, h('span.turn-arrow', {}, turnIcon), h('span.turn-lbl', {}, turnText));
+  const gateText = document.createTextNode('');
+  const gateEl = h('div.gate-pill', { 'aria-hidden': 'true' }, gateText);
+
   // Combo callout flash (CLEAN DRIFT / DRIFT KING / BIG AIR / +25 COINS)
   const calloutEl = h('p.callout', { 'aria-hidden': 'true' });
 
@@ -53,12 +59,12 @@ export function createHud({ emit, settings, onPause }) {
 
   const count = h('p.count', { 'aria-live': 'assertive' }), wrong = h('p.wrong', {}, icon(ICONS.turn), h('span', {}, 'Wrong way'));
   const mini = createMinimap(184), pad = createTouch(emit, onPause, settings);
-  const el = h('div.hud', {}, h('i.shade'), mini.el, stats, compass, speed, race, drift, calloutEl, count, wrong, pad.el);
+  const el = h('div.hud', {}, h('i.shade'), mini.el, stats, compass, gateEl, turnEl, speed, race, drift, calloutEl, count, wrong, pad.el);
 
   // Last written values
   let kind = null, map = null, red = 0, kmh = -1, gearNow = '', hot = null, cs = -1, dcs = NaN, mode = '', chainNow = -1, multNow = -1, angNow = -1, scoreNow = -1;
   let revs = -1, prog = -1, holdNow = -1, wrongNow = false, countNow = null, slow = null, tShown = 0, lastT = 0, turn = false, units = '', compact = null, active = null, carX = 0, carZ = 0;
-  let boostNow = -1, coinsNow = -1, rankNow = -1, boostOn = false, fpsNow = '';
+  let boostNow = -1, coinsNow = -1, rankNow = -1, boostOn = false, fpsNow = '', turnKey = '', gateNow = '';
 
   function setRed(r) { red = r; dim.innerHTML = lit.innerHTML = ruler(r); }
   setRed(0.88);
@@ -67,7 +73,7 @@ export function createHud({ emit, settings, onPause }) {
     const small = SMALL.matches;
     if (small === compact) return;
     compact = small;
-    mini.resize(small ? 104 : parseFloat(getComputedStyle(document.documentElement).fontSize) * 11.5);
+    mini.resize(small ? 116 : parseFloat(getComputedStyle(document.documentElement).fontSize) * 11.5);
   }
   const onResize = () => { compact = null; fit(); };
   window.addEventListener('resize', onResize);
@@ -112,6 +118,29 @@ export function createHud({ emit, settings, onPause }) {
       if (p !== revs) { revs = p; edge.style.transform = `translateX(${p - 100}%)`; lit.style.transform = `translateX(${100 - p}%)`; }
       const isHot = p >= r * 100 - 2;
       if (isHot !== hot) { hot = isHot; gearEl.classList.toggle('is-hot', hot); }
+
+      // Upcoming turn alert & next gate objective pill
+      if (first) {
+        const ta = s.turnAhead;
+        const tk = ta ? `${ta.dir}:${ta.severity}:${Math.round(ta.distM / 10) * 10}` : '';
+        if (tk !== turnKey) {
+          turnKey = tk;
+          if (!ta) turnEl.classList.remove('is-on');
+          else {
+            const isLeft = ta.dir < 0;
+            turnIcon.data = ta.severity >= 3 ? (isLeft ? '↩' : '↪') : (isLeft ? '↰' : '↱');
+            turnText.data = `${ta.severity >= 3 ? 'HAIRPIN' : ta.severity === 2 ? 'SHARP' : (isLeft ? 'LEFT' : 'RIGHT')} · ${Math.round(ta.distM / 5) * 5}m`;
+            turnEl.dataset.sev = String(ta.severity);
+            turnEl.classList.add('is-on');
+          }
+        }
+        const gi = s.gateInfo || '';
+        if (gi !== gateNow) {
+          gateNow = gi;
+          gateText.data = gi;
+          gateEl.classList.toggle('is-on', !!gi);
+        }
+      }
 
       // Nitro Boost gauge & stats
       pad.setMode(settings.driveMode || 'pro');

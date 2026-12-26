@@ -15,7 +15,7 @@ export const KEYS = [
   ['Shift by hand', 'E up, Q down', 'RB up, LB down', 'Automatic'],
   ['Camera', 'C', 'Y', 'Camera button'],
   ['Look around', 'Drag mouse, V back', 'Right stick', 'Swipe upper screen'],
-  ['Back to the lane', 'R', 'D-pad up', 'Pause menu'],
+  ['Back to the lane', 'R', 'D-pad up', 'Top-right LANE button'],
   ['Lights', 'L', 'D-pad down', 'Automatic'],
   ['Photo mode', 'F', 'View', 'Pause menu'],
   ['Pause', 'Esc', 'Start', 'Pause button'],
@@ -32,6 +32,7 @@ export function settings(ctx, { from, tab = 0 } = {}) {
   const tabs = [
     ['Graphics', () => [
       pick('quality', 'Quality', QUALITY, s.quality !== 'auto' ? 'Some details follow with the next start' : autoQuality ? t('Auto runs on {0} right now', t(autoQuality)) : 'Auto adapts to the frame rate'),
+      pick('fpsCap', 'FPS cap', [[30, '30'], [60, '60'], [0, 'Max']], '60 FPS keeps phones cool and smooth (30 saves battery)'),
       slide('renderScale', 'Resolution', 'Lower is faster, the picture is scaled up', { min: 50 }),
       slide('motionBlur', 'Motion blur'),
       pick('showFps', 'FPS counter', [[false, 'Off'], [true, 'On']], 'Show live frame rate while driving'),
@@ -44,6 +45,8 @@ export function settings(ctx, { from, tab = 0 } = {}) {
     ['Sound', () => [slide('volumeEngine', 'Engine'), slide('volumeForest', 'Forest and ground'), slide('volumeMusic', 'Music')]],
     ['Driving', () => [
       pick('driveMode', 'Play style', [['easy', 'Easy / Kids'], ['pro', 'Pro / Manual']], 'Easy turns on Auto-Gas and huge thumb steering paddles'),
+      pick('autoLane', 'Auto-Lane assist', [[true, 'On'], [false, 'Off']], 'Gently nudges car back toward road center if drifting off-shoulder'),
+      pick('guideLine', '3D Guide Line', [[true, 'On'], [false, 'Off']], 'Glowing road arrows & upcoming turn alerts'),
       pick('steerHelp', 'Steering help', [['off', 'Off'], ['light', 'Light'], ['strong', 'Strong']], 'Catches the tail and makes drifts easier to hold'),
       pick('haptics', 'Vibration', [[true, 'On'], [false, 'Off']], 'Phone pulse on boosts, drifts and bumps'),
       pick('gears', 'Gearbox', [['auto', 'Automatic'], ['manual', 'Manual']]),
