@@ -22,7 +22,7 @@ ui.setScreen('loading', { progress: 0, label: 'Warming up the forest' });
 
 async function boot() {
   const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) { ui.setProgress(0, 'This device has no WebGL 2. Please update Chrome or Android System WebView.'); return; }
-  const level = params.get('q') || (losses() > 1 ? 'lite' : ui.settings.quality !== 'auto' ? ui.settings.quality : guessLevel(probe)); probe.getExtension('WEBGL_lose_context')?.loseContext();
+  const level = params.get('q') || (losses() > 2 ? 'lite' : ui.settings.quality !== 'auto' ? ui.settings.quality : guessLevel(probe)); probe.getExtension('WEBGL_lose_context')?.loseContext();
   const engine = new Engine(canvas, { quality: level }), quality = createQuality(engine, canvas); quality.resize(); addEventListener('resize', () => quality.resize());
   if (engine.fboError) { ui.setProgress(0, 'Graphics memory test failed. Please update Android System WebView or restart the app.'); return; }
   const world = await createWorld(engine, (p, l) => step(p * 0.86, l));
@@ -65,9 +65,9 @@ async function boot() {
   };
   game = createGame({ engine, world, car, ghostCar, audio, ui, fx, canvas, quality, prog, swapCar });
   window.__game = game; window.__engine = engine; window.__world = world; window.__car = car; window.__fx = fx;
-  window.__sakuraDiag = { version: '5.0.0', plate: prog.plate, level, caps: engine.caps, activeCar: initialCarId };
+  window.__sakuraDiag = { version: '5.1.0', plate: prog.plate, level, caps: engine.caps, activeCar: initialCarId };
   window.__sakuraBack = () => ui.backOrExit?.();
-  game.applyGarage(store.get('garage') || {}); if (losses() > 1) ui.settings.quality = 'auto'; game.applySettings(); if (losses() > 1) { quality.set('lite'); quality.top = 1; } game.setConditions(store.get('conditions') || 'sun');
+  game.applyGarage(store.get('garage') || {}); if (losses() > 2) ui.settings.quality = 'auto'; game.applySettings(); if (losses() > 2) { quality.set('lite'); quality.top = 1; } else losses(0); game.setConditions(store.get('conditions') || 'sun');
   step(0.90, 'Sunlight and blossoms'); window.__programs = await engine.warm(k => window.__lost || ui.setProgress(0.90 + 0.07 * k, 'Sunlight and blossoms'));
   step(0.97, 'The last petals'); for (let i = 0; i < 2; i++) { game.frame(1 / 60); await new Promise(r => setTimeout(r, 0)); }
   step(1, 'Ready'); let last = performance.now(), label = '', busy = 0;
@@ -86,7 +86,7 @@ async function boot() {
     const t0 = performance.now();
     game.frame(dt);
     busy = performance.now() - t0;
-    if (quality.label !== label) ui.setInfo({ autoQuality: label = quality.label });
+    if (`${quality.label} · ${engine.w}×${engine.h}` !== label) ui.setInfo({ autoQuality: label = `${quality.label} · ${engine.w}×${engine.h}` });
   };
   requestAnimationFrame(loop);
   if (window.__lost) return; if (!params.has('play')) ui.setScreen('title'); for (const [n, p] of early) game.onAction(n, p); game.state.mode = 'menu'; engine.timing = true;

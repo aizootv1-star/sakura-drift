@@ -15,11 +15,11 @@ import { createLight, createUnpack } from './light.js';
 // scale: drawn pixels per side, the rest comes from earlier frames. pixels: most pixels of the finished picture. lod: how far every level of detail reaches.
 // grove: share of the extra undergrowth between the plants of the layout. litter: reach of the loose leaves. shadow: texels of the shadow maps per side.
 export const QUALITY = {
-  lite:   { scale: 0.56, pixels: 0.95e6, shadowTaps: 2, probeFaces: 1, probeRest: 48, probeSize: 64,  lod: 0.52, litter: 0.42, shadow: 0.5, grove: 0, relief: 0,  ao: false, volumetric: false, mb: false, bloomMips: 3 },
-  mobile: { scale: 0.86, pixels: 2.6e6,  shadowTaps: 8, probeFaces: 1, probeRest: 24, probeSize: 128, lod: 1.25, litter: 0.95, shadow: 1,   grove: 0, relief: 14, ao: true,  volumetric: true,  mb: false, bloomMips: 5 },
-  low:    { scale: 0.58, pixels: 1.5e6,  shadowTaps: 4, probeFaces: 1, probeRest: 20, probeSize: 96,  lod: 0.65, litter: 0.65, shadow: 1,   grove: 0, relief: 0,  ao: true,  volumetric: true,  mb: true,  bloomMips: 5 },
-  medium: { scale: 0.74, pixels: 2.3e6,  shadowTaps: 6, probeFaces: 1, probeRest: 16, probeSize: 128, lod: 1.05, litter: 1.0,  shadow: 1,   grove: 0, relief: 10, ao: true,  volumetric: true,  mb: true,  bloomMips: 6 },
-  high:   { scale: 0.80, pixels: 8.3e6,  shadowTaps: 10, probeFaces: 1, probeRest: 10, probeSize: 256, lod: 1.5,  litter: 1.25, shadow: 1,   grove: 0, relief: 18, ao: true,  volumetric: true,  mb: true,  bloomMips: 6 },
+  lite:   { scale: 0.78, pixels: 1.25e6, shadowTaps: 2, probeFaces: 1, probeRest: 48, probeSize: 64,  lod: 0.65, litter: 0.55, shadow: 0.5, grove: 0, relief: 0,  ao: false, volumetric: false, mb: false, bloomMips: 3 },
+  mobile: { scale: 1.00, pixels: 2.2e6,  shadowTaps: 6, probeFaces: 1, probeRest: 24, probeSize: 128, lod: 1.15, litter: 0.90, shadow: 1,   grove: 0, relief: 12, ao: true,  volumetric: true,  mb: false, bloomMips: 5 },
+  low:    { scale: 0.80, pixels: 1.6e6,  shadowTaps: 4, probeFaces: 1, probeRest: 20, probeSize: 96,  lod: 0.75, litter: 0.70, shadow: 1,   grove: 0, relief: 0,  ao: true,  volumetric: true,  mb: false, bloomMips: 5 },
+  medium: { scale: 0.92, pixels: 2.5e6,  shadowTaps: 6, probeFaces: 1, probeRest: 16, probeSize: 128, lod: 1.15, litter: 1.0,  shadow: 1,   grove: 0, relief: 12, ao: true,  volumetric: true,  mb: true,  bloomMips: 6 },
+  high:   { scale: 1.00, pixels: 8.3e6,  shadowTaps: 10, probeFaces: 1, probeRest: 10, probeSize: 256, lod: 1.5,  litter: 1.25, shadow: 1,   grove: 0, relief: 18, ao: true,  volumetric: true,  mb: true,  bloomMips: 6 },
   ultra:  { scale: 0.72, pixels: 8.3e6,  shadowTaps: 10, probeFaces: 1, probeRest: 1, probeSize: 256, lod: 2.4,  litter: 1.4,  shadow: 1.5, grove: 0.5, relief: 18, ao: true, volumetric: true, mb: true, bloomMips: 6 },
   max:    { scale: 0.70, pixels: 8.3e6,  shadowTaps: 12, probeFaces: 1, probeRest: 1, probeSize: 256, lod: 3.6,  litter: 1.6,  shadow: 2,   grove: 1, relief: 22, ao: true,  volumetric: true,  mb: true,  bloomMips: 6 },
 };

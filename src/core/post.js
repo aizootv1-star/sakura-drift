@@ -9,7 +9,7 @@ export class Post {
   constructor() {
     const t = () => ({ value: null }); this.invProj = { value: new THREE.Matrix4() }; this.proj = { value: new THREE.Matrix4() }; this.view = { value: new THREE.Matrix4() }; this.invViewProj = { value: new THREE.Matrix4() };
     this.shared = { uInvProj: this.invProj, uProj: this.proj, uView: this.view, uInvViewProj: this.invViewProj, uFrame: G.uFrame, uRes: G.uRes };
-    this.settings = { ao: true, aoRadius: 0.78, motionBlur: 0.25, dof: null, bloom: 0.018, volumetric: true, grain: 0.006, vignette: 0.28, sharpen: 0.52, saturation: 1.08, contrast: 1.24, exposure: 1, autoExposure: 0.66 };
+    this.settings = { ao: true, aoRadius: 0.78, motionBlur: 0.0, dof: null, bloom: 0.014, volumetric: true, grain: 0.004, vignette: 0.24, sharpen: 0.68, saturation: 1.08, contrast: 1.24, exposure: 1, autoExposure: 0.66 };
 
     this.gtao = new Pass('gtao', `uniform sampler2D tDepth,tPre; uniform mat4 uProj,uView; uniform vec4 uRes; uniform float uFrame,uRadius; ${DEPTH}
       float arc(float h,float n){ return .25*(-cos(2.*h-n)+cos(n)+2.*h*sin(n)); }
@@ -63,7 +63,7 @@ export class Post {
         vec3 cur=sum/ws; m1/=9.; m2/=9.; vec3 sd=sqrt(max(m2-m1*m1,0.)); vec2 vel=texelFetch(tPre,np,0).zw; vec2 hu=uv-vel; 
         if(uReset>.5||any(lessThan(hu,vec2(0.)))||any(greaterThan(hu,vec2(1.)))){ o=vec4(itm(max(fromY(cur),0.)),0.); return; }
         vec3 h=toY(tm(hist(hu))); float speed=length(vel*uOut); float gam=mix(1.35,.95,saturate(speed*.06)); vec3 lo=max(m1-sd*gam,mn), hi=min(m1+sd*gam,mxc); vec3 ce=.5*(lo+hi), ex=.5*(hi-lo)+1e-4, dv=(h-ce)/ex; float mv=max(abs(dv.x),max(abs(dv.y),abs(dv.z))); vec3 hc=mv>1.?ce+(h-ce)/mv:h;
-        float a=mix(.055,.16,saturate(speed*.03))*mix(.45,1.,wmax); a=max(a,saturate(abs(hc.x-h.x)*.6)*.12); 
+        float a=mix(.14,.32,saturate(speed*.03))*mix(.55,1.,wmax); a=max(a,saturate(abs(hc.x-h.x)*.75)*.22); 
         float wc=a/(1.+cur.x), wh=(1.-a)/(1.+hc.x); vec3 r=(cur*wc+hc*wh)/(wc+wh); o=vec4(itm(max(fromY(r),0.)),1.); }`, { ...this.shared, tCol: t(), tHist: t(), tPre: t(), tDepth: t(), uOut: { value: new THREE.Vector2() }, uJit: { value: new THREE.Vector2() }, uReset: { value: 1 } });
 
     this.tileMax = new Pass('tilemax', `uniform sampler2D tPre; uniform vec2 uTiles; void main(){ vec2 best=vec2(0.); float bl=-1.; for(int y=0;y<6;y++) for(int x=0;x<6;x++){ vec2 v=textureLod(tPre,uv+((vec2(x,y)+.5)/6.-.5)/uTiles,0.).zw; float l=dot(v,v); if(l>bl){ bl=l; best=v; } } o=vec4(best,0.,1.); }`, { tPre: t(), uTiles: { value: new THREE.Vector2() } });

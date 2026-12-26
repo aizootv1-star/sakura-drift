@@ -245,4 +245,4 @@ jobs:
           gh release delete "$TAG" -y || true
           gh release create "$TAG" out/* \
             --title "Sakura Drift Android ($TAG)" \
-            --notes "SAKURA DRIFT v5.0.0 — Razor-sharp photoreal upgrade (0.86x scale, 8-tap shadows, 14-step POM, deep contrast, crisp filmic weather fog, low bloom/grain), duplicate ghost car removed, bush/camera lens clipping fixed, zero flashing center-screen callouts or glowing neon borders, horizontal full-width Quit confirmation band (INFORMATION / Confirm to quit? CANCEL / OK), background retention on minimize (stops webglcontextlost reload on Realme/ColorOS!), pre-baked masks fast boot, 10-Stage campaign + Start/Finish Gantry + pure Manual Drive."
+            --notes "SAKURA DRIFT v5.1.0 — Fixed 144p/240p blurry resolution collapse! Full 1.0x native HD buffer on mobile (2.2M px cap, 2.25x DPR, 780k px floor), Auto-Quality no longer permanently locks to lite on hitches/recording, motion blur off by default (0%), sharper TAA (faster blend) + 0.68 sharpen, clears stale context-loss flag."
