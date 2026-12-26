@@ -16,7 +16,7 @@ import { createLight, createUnpack } from './light.js';
 // grove: share of the extra undergrowth between the plants of the layout. litter: reach of the loose leaves. shadow: texels of the shadow maps per side.
 export const QUALITY = {
   lite:   { scale: 0.56, pixels: 0.95e6, shadowTaps: 2, probeFaces: 1, probeRest: 48, probeSize: 64,  lod: 0.52, litter: 0.42, shadow: 0.5, grove: 0, relief: 0,  ao: false, volumetric: false, mb: false, bloomMips: 3 },
-  mobile: { scale: 0.72, pixels: 1.75e6, shadowTaps: 4, probeFaces: 1, probeRest: 24, probeSize: 96,  lod: 0.90, litter: 0.80, shadow: 1,   grove: 0, relief: 8,  ao: true,  volumetric: true,  mb: false, bloomMips: 5 },
+  mobile: { scale: 0.86, pixels: 2.6e6,  shadowTaps: 8, probeFaces: 1, probeRest: 24, probeSize: 128, lod: 1.25, litter: 0.95, shadow: 1,   grove: 0, relief: 14, ao: true,  volumetric: true,  mb: false, bloomMips: 5 },
   low:    { scale: 0.58, pixels: 1.5e6,  shadowTaps: 4, probeFaces: 1, probeRest: 20, probeSize: 96,  lod: 0.65, litter: 0.65, shadow: 1,   grove: 0, relief: 0,  ao: true,  volumetric: true,  mb: true,  bloomMips: 5 },
   medium: { scale: 0.74, pixels: 2.3e6,  shadowTaps: 6, probeFaces: 1, probeRest: 16, probeSize: 128, lod: 1.05, litter: 1.0,  shadow: 1,   grove: 0, relief: 10, ao: true,  volumetric: true,  mb: true,  bloomMips: 6 },
   high:   { scale: 0.80, pixels: 8.3e6,  shadowTaps: 10, probeFaces: 1, probeRest: 10, probeSize: 256, lod: 1.5,  litter: 1.25, shadow: 1,   grove: 0, relief: 18, ao: true,  volumetric: true,  mb: true,  bloomMips: 6 },
@@ -84,9 +84,9 @@ export class Engine {
     const r = this.renderer, camera = new THREE.PerspectiveCamera(), stage = new THREE.Scene(), seen = new Set(), dot = new THREE.BufferGeometry(); dot.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
     const add = m => { if (!m?.isMaterial) return; const key = `${m.vertexShader}|${m.fragmentShader}|${JSON.stringify(m.defines || 0)}`; if (seen.has(key)) return; seen.add(key); const o = new THREE.Mesh(dot, m); o.frustumCulled = false; stage.add(o); };
     const take = o => { if (!o.isMesh) return; for (const m of Object.values(o.userData.mats || {})) add(m); add(o.material); }; if (only) only.forEach(take); else this.scene.traverse(take);
-    if (!only) for (const owner of [this, this.post, this.late, this.probe, this.shadows]) for (const x of Object.values(owner || {})) if (x instanceof Pass) add(x.material);
+    if (!only) for (const owner of [this, this.post, this.late, this.probe, this.shadows]) for (const x of Object.values(owner || {})) if (x instanceof Pass && x !== this.post?.dof && x !== this.post?.mblur && x !== this.post?.tileMax && x !== this.post?.neighMax) add(x.material);
     r.compile(stage, camera); const all = stage.children.map(o => r.properties.get(o.material).currentProgram).filter(Boolean), t0 = performance.now();
-    for (;;) { const done = all.filter(p => p.isReady()).length; progress(done / Math.max(1, all.length)); if (done === all.length || performance.now() - t0 > 45000) break; await new Promise(f => setTimeout(f, 20)); }
+    for (;;) { const done = all.filter(p => p.isReady()).length; progress(done / Math.max(1, all.length)); if (done === all.length || performance.now() - t0 > 18000) break; await new Promise(f => setTimeout(f, 16)); }
     dot.dispose(); r.setRenderTarget(null); return all.length;
   }
   /** The part of the scene a pass can see. Walking past a thousand objects of other passes would cost more than drawing. */

@@ -78,7 +78,7 @@ jobs:
               t = re.sub(r"com\.android\.tools\.build:gradle:[0-9.]+", "com.android.tools.build:gradle:8.7.3", t)
               bg.write_text(t)
 
-          # 2. AndroidManifest.xml -> hard sensorLandscape, hardwareAccelerated, keepScreenOn
+          # 2. AndroidManifest.xml -> hard sensorLandscape, background retention, hardwareAccelerated
           mf = pathlib.Path("android/app/src/main/AndroidManifest.xml")
           t = mf.read_text()
           if "android:hardwareAccelerated" not in t:
@@ -87,8 +87,10 @@ jobs:
               t = re.sub(r'android:screenOrientation="[^"]*"', 'android:screenOrientation="sensorLandscape"', t)
           else:
               t = t.replace('android:name=".MainActivity"', 'android:name=".MainActivity" android:screenOrientation="sensorLandscape"', 1)
-          if "android:resizeableActivity" not in t:
-              t = t.replace('android:name=".MainActivity"', 'android:name=".MainActivity" android:resizeableActivity="false"', 1)
+          if "android:alwaysRetainTaskState" not in t:
+              t = t.replace('android:name=".MainActivity"', 'android:name=".MainActivity" android:alwaysRetainTaskState="true"', 1)
+          if "android:configChanges" not in t:
+              t = t.replace('android:name=".MainActivity"', 'android:name=".MainActivity" android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|density"', 1)
           if "android.permission.VIBRATE" not in t:
               t = t.replace("<application", '<uses-permission android:name="android.permission.VIBRATE" />\n    <application', 1)
           mf.write_text(t)
@@ -243,4 +245,4 @@ jobs:
           gh release delete "$TAG" -y || true
           gh release create "$TAG" out/* \
             --title "Sakura Drift Android ($TAG)" \
-            --notes "SAKURA DRIFT v4.0.0 — Zero-lag .ogg studio audio engine (no high-speed cutout!), anti-heat thermal pipeline (24-frame probe + 10-step volumetric rays + 60/30 FPS cap), real Start/Finish Gantry Arch + 5 LED countdown lights + Checkered Finish Line + Japanese corner chevron boards, 10-Stage Touge Campaign with 3-Star mastery, pure Manual Drive (auto removed), hard landscape lock, gesture quit dialog & smoked-glass motorsport UI."
+            --notes "SAKURA DRIFT v5.0.0 — Razor-sharp photoreal upgrade (0.86x scale, 8-tap shadows, 14-step POM, deep contrast, crisp filmic weather fog, low bloom/grain), duplicate ghost car removed, bush/camera lens clipping fixed, zero flashing center-screen callouts or glowing neon borders, horizontal full-width Quit confirmation band (INFORMATION / Confirm to quit? CANCEL / OK), background retention on minimize (stops webglcontextlost reload on Realme/ColorOS!), pre-baked masks fast boot, 10-Stage campaign + Start/Finish Gantry + pure Manual Drive."

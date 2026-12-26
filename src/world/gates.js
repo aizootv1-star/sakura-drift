@@ -39,9 +39,7 @@ export function createGates(engine, layout) {
     },
     next(i) {
       uNext.value = i;
-      const c = activeRoute?.checkpoints?.[i];
-      if (c) { beacon.position.set(c.x, layout.heightAt(c.x, c.z), c.z); beacon.visible = true; }
-      else beacon.visible = false;
+      beacon.visible = false; // zero glowing red sky haze beam in photoreal forest!
     },
     update(dt) { if (beacon.visible) beaconMat.uniforms.uTime.value += dt; },
   };

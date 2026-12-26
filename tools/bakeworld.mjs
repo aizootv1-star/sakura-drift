@@ -7,7 +7,7 @@ export async function bake() {
   const key = sourceKey(), { createLayout } = await import(pathToFileURL(path.join(ROOT, 'src/world/layout.js')).href), { pack, squeezeHeights } = await import(pathToFileURL(path.join(ROOT, 'src/world/baked.js')).href);
   const L = createLayout(7), p = L.parts; fs.mkdirSync(path.dirname(OUT), { recursive: true });
   const full = pack({ terrain: p.terrain, zones: p.zones.weights, masks: p.masks, plants: p.plants }); fs.writeFileSync(OUT, full);
-  const { height, ...rest } = p.terrain; const small = zlib.deflateRawSync(pack({ terrain: { area: rest.area, squeezed: squeezeHeights(height, L.heightSize) }, zones: p.zones.weights.map(a => a), plants: p.plants }), { level: 9 }); fs.writeFileSync(path.join(ROOT, '.cache/world.small'), small);
+  const { height, ...rest } = p.terrain; const small = zlib.deflateRawSync(pack({ terrain: { area: rest.area, squeezed: squeezeHeights(height, L.heightSize) }, zones: p.zones.weights.map(a => a), masks: p.masks, plants: p.plants }), { level: 6 }); fs.writeFileSync(path.join(ROOT, '.cache/world.small'), small);
   fs.writeFileSync(KEY, key); console.log('world baked', JSON.stringify(L.timings), 'full', (full.length / 1e6).toFixed(1), 'MB, shipped', (small.length / 1e6).toFixed(2), 'MB');
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) { if (process.argv.includes('--force') || !fresh()) await bake(); else console.log('world is up to date'); }

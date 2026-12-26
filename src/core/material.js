@@ -145,14 +145,14 @@ in vec2 vClear;
 void clipFade(){
   #if defined(SCATTER)&&!defined(PASS_PROBE)
   // Nothing hides the car: plants between it and the camera are cut out along its outline.
-  if(uSight.w>0.){ vec3 ap=vWP-uCam, ab=uSight.xyz-uCam; if(dot(ap,ab)<dot(ab,ab)*1.3){ // the ray through this point against the box around the car, its size varies per pixel for a soft rim
-    vec3 o=(uCarInv*vec4(uCam,1.)).xyz-vec3(0.,.6,0.), d=(uCarInv*vec4(ap,0.)).xyz; d+=vec3(lessThan(abs(d),vec3(1e-5)))*1e-5; vec3 b=vec3(1.0,.64,2.36)+mix(.05,.42,ditherNoise()), a0=(-b-o)/d, a1=(b-o)/d, lo=min(a0,a1), hi=max(a0,a1);
+  if(uSight.w>0.){ vec3 ap=vWP-uCam, ab=uSight.xyz-uCam; if(dot(ap,ab)<dot(ab,ab)*1.4){ // widen sightline box so branches never poke through the car body or block the chase camera!
+    vec3 o=(uCarInv*vec4(uCam,1.)).xyz-vec3(0.,.65,0.), d=(uCarInv*vec4(ap,0.)).xyz; d+=vec3(lessThan(abs(d),vec3(1e-5)))*1e-5; vec3 b=vec3(1.35,.95,2.75)+mix(.08,.55,ditherNoise()), a0=(-b-o)/d, a1=(b-o)/d, lo=min(a0,a1), hi=max(a0,a1);
     
     #if defined(LANE_CLEAR)&&!defined(HAS_ALPHA)
     lo.y=-1e9; hi.y=1e9; // a trunk goes as a whole, never leave its upper half hanging in the air
     #endif
-    float tn=max(max(lo.x,lo.y),lo.z), tf=min(min(hi.x,hi.y),hi.z); if(tn>1.&&tf>tn) discard; }
-    if(length(ap.xz)<mix(1.5,2.9,ditherNoise())) discard; } // what brushes past the lens would fill the picture
+    float tn=max(max(lo.x,lo.y),lo.z), tf=min(min(hi.x,hi.y),hi.z); if(tn>0.8&&tf>tn) discard; }
+    if(length(ap.xz)<mix(1.8,3.6,ditherNoise())) discard; } // keep lens clear of bushes & ferns!
   #endif
   #ifdef LOD_FADE
   float dn=ign(gl_FragCoord.xy+17.); if(vFade>0.?dn<vFade:dn>=vFade+1.) discard;

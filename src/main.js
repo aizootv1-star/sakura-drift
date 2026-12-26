@@ -65,7 +65,7 @@ async function boot() {
   };
   game = createGame({ engine, world, car, ghostCar, audio, ui, fx, canvas, quality, prog, swapCar });
   window.__game = game; window.__engine = engine; window.__world = world; window.__car = car; window.__fx = fx;
-  window.__sakuraDiag = { version: '4.0.0', plate: prog.plate, level, caps: engine.caps, activeCar: initialCarId };
+  window.__sakuraDiag = { version: '5.0.0', plate: prog.plate, level, caps: engine.caps, activeCar: initialCarId };
   window.__sakuraBack = () => ui.backOrExit?.();
   game.applyGarage(store.get('garage') || {}); if (losses() > 1) ui.settings.quality = 'auto'; game.applySettings(); if (losses() > 1) { quality.set('lite'); quality.top = 1; } game.setConditions(store.get('conditions') || 'sun');
   step(0.90, 'Sunlight and blossoms'); window.__programs = await engine.warm(k => window.__lost || ui.setProgress(0.90 + 0.07 * k, 'Sunlight and blossoms'));
@@ -94,10 +94,25 @@ async function boot() {
   window.__ready = true; setTimeout(() => losses(0), 600000); // ten good minutes forgive old losses
 }
 const ROUTE_TEXT = { waldrunde: 'Fast bends through sakura, maples and cedars, down to the creek ford.', schreinpfad: 'Up to the shrine, through red torii gates and tight mountain hairpins.', bergkamm: 'A sweeping climb to the ridge with a crest that lifts all four wheels.' };
-// The graphics card can drop a page when it is overloaded. Then the game starts again by itself, one quality level lower after the second time.
+// Android ROMs (ColorOS/Realme UI/OneUI) often suspend WebGL context when minimizing to background.
+// NEVER reload/kill the game while hidden — wait for webglcontextrestored on return!
+let lostTimer = null;
 canvas.addEventListener('webglcontextlost', e => {
-  e.preventDefault(); if (window.__lost) return; window.__lost = true; const n = losses() + 1; losses(n);
-  const text = n > 3 ? 'The graphics chip keeps resetting. Please close other apps and reopen.' : 'Graphics reset detected. Restarting in safer mode.'; ui.setScreen('loading', { progress: 0, label: text }); ui.setProgress(0, text);
-  if (n <= 3) setTimeout(() => location.reload(), 1500);
+  e.preventDefault();
+  clearTimeout(lostTimer);
+  if (document.hidden) return; // background suspend — keep game alive!
+  lostTimer = setTimeout(() => {
+    if (document.hidden || window.__lost) return;
+    window.__lost = true;
+    const n = losses() + 1; losses(n);
+    const text = n > 3 ? 'Graphics reset repeatedly. Close other apps and reopen.' : 'Graphics reset detected. Restarting in safer mode.';
+    ui.setScreen('loading', { progress: 0, label: text }); ui.setProgress(0, text);
+    if (n <= 3) setTimeout(() => location.reload(), 1200);
+  }, 4000);
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  clearTimeout(lostTimer);
+  window.__lost = false;
+  if (game) { try { window.__engine?.post && (window.__engine.post.reset = true); } catch {} }
 });
 boot().catch(e => { console.error(e); window.__error = String(e.stack || e); ui.setProgress(0, 'Something went wrong while starting. Please reopen the app.'); });

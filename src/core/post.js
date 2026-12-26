@@ -9,7 +9,7 @@ export class Post {
   constructor() {
     const t = () => ({ value: null }); this.invProj = { value: new THREE.Matrix4() }; this.proj = { value: new THREE.Matrix4() }; this.view = { value: new THREE.Matrix4() }; this.invViewProj = { value: new THREE.Matrix4() };
     this.shared = { uInvProj: this.invProj, uProj: this.proj, uView: this.view, uInvViewProj: this.invViewProj, uFrame: G.uFrame, uRes: G.uRes };
-    this.settings = { ao: true, aoRadius: 0.75, motionBlur: 0.34, dof: null, bloom: 0.045, volumetric: true, grain: 0.028, vignette: 0.32, sharpen: 0.35, saturation: 1.06, contrast: 1.21, exposure: 1, autoExposure: 0.66 };
+    this.settings = { ao: true, aoRadius: 0.78, motionBlur: 0.25, dof: null, bloom: 0.018, volumetric: true, grain: 0.006, vignette: 0.28, sharpen: 0.52, saturation: 1.08, contrast: 1.24, exposure: 1, autoExposure: 0.66 };
 
     this.gtao = new Pass('gtao', `uniform sampler2D tDepth,tPre; uniform mat4 uProj,uView; uniform vec4 uRes; uniform float uFrame,uRadius; ${DEPTH}
       float arc(float h,float n){ return .25*(-cos(2.*h-n)+cos(n)+2.*h*sin(n)); }
@@ -101,7 +101,7 @@ export class Post {
         if(uSharp>0.){ vec3 n=g(uv+vec2(0,px.y)),s=g(uv-vec2(0,px.y)),e=g(uv+vec2(px.x,0)),w=g(uv-vec2(px.x,0)); vec3 mn=min(c,min(min(n,s),min(e,w))),mx=max(c,max(max(n,s),max(e,w))); vec3 am=sqrt(saturate(min(mn,1.-mx)/max(mx,1e-3))); float k=-uSharp*.19*min(am.r,min(am.g,am.b)); c=saturate((c+(n+s+e+w)*k)/(1.+4.*k)); }
         float l=luma(c); c*=mix(uTintLo,uTintHi,smoothstep(0.,.75,l));
         vec2 q=(uv-.5)*vec2(uOut.x/uOut.y,1.)/1.2; c*=1.-uVig*smoothstep(.12,1.05,dot(q,q)*1.35);
-        if(uBoost>.01){ vec2 d=uv-.5; float r=length(d*vec2(uOut.x/uOut.y,1.)); float ang=atan(d.y,d.x); float streak=pow(saturate(vnoise(vec2(ang*28.,fract(uFrame*.19)*12.))),3.8)*smoothstep(.38,.90,r); c+=vec3(1.0,.86,.72)*(streak*.16+smoothstep(.58,.98,r)*.04)*uBoost; }
+        // Zero burning neon boost edge flash — pure clean photoreal lens!
         float gn=hash12(gl_FragCoord.xy+fract(uFrame*.7548)*431.)+hash12(gl_FragCoord.xy*1.3+fract(uFrame*.569)*217.)-1.; c+=gn*uGrain*(1.-l*.75)*.7; c*=uFade; o=vec4(c+(hash12(gl_FragCoord.xy+.5)-.5)/255.,1.); }`,
     { tCol: t(), tBloom: t(), tExpo: t(), uOut: { value: new THREE.Vector2() }, uFrame: G.uFrame, uBoost: G.uBoost, uBloom: { value: 0.04 }, uExposure: { value: 1 }, uAuto: { value: 0.5 }, uGrain: { value: 0.03 }, uVig: { value: 0.3 }, uSharp: { value: 0.3 }, uSat: { value: 1 }, uCon: { value: 1 }, uFade: { value: 1 }, uTintLo: { value: new THREE.Vector3(1, 1, 1) }, uTintHi: { value: new THREE.Vector3(1, 1, 1) } });
     this.exp = [rt(1, 1, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), rt(1, 1, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })]; this.ei = 0; this.expSafe = true;

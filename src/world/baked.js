@@ -33,6 +33,15 @@ export async function loadBaked() {
       o.terrain.height = growHeights(o.terrain.squeezed); return o;
     }
     if (location.protocol === 'file:') return null;
+    // Fast binary streaming load (zero 30 MB HTML/base64 DOM overhead on Android!)
+    try {
+      const rs = await fetch('world.small');
+      if (rs.ok && typeof DecompressionStream !== 'undefined') {
+        const o = unpack(new Uint8Array(await new Response(rs.body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()));
+        o.terrain.height = growHeights(o.terrain.squeezed);
+        return o;
+      }
+    } catch {}
     const r = await fetch('/world.bin'); if (!r.ok) return null; return unpack(new Uint8Array(await r.arrayBuffer()));
   } catch (e) { console.warn('baked world unavailable', e.message); return null; }
 }

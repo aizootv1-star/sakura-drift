@@ -46,6 +46,7 @@ export function settings(ctx, { from, tab = 0 } = {}) {
     ['Driving', () => [
       pick('steerLayout', 'Steering', [['buttons', 'Buttons'], ['slider', 'Slider']], 'Pure manual throttle, brake & handbrake — zero auto-gas'),
       pick('guideLine', 'Guide line', [[false, 'Off (Real)'], [true, 'On']], 'Optional road chevrons (off by default — use trackside >>> boards)'),
+      pick('rivalGhost', 'Rival ghost', [[false, 'Off'], [true, 'On']], 'Show pale duplicate ghost of your previous best run'),
       pick('steerHelp', 'Countersteer', [['off', 'Off'], ['light', 'Light'], ['strong', 'Strong']], 'Subtle rear-slide catch assist'),
       pick('haptics', 'Vibration', [[true, 'On'], [false, 'Off']], 'Tactile pulse on shifts, drifts & bumps'),
       pick('gears', 'Gearbox', [['auto', 'Automatic'], ['manual', 'Manual']]),

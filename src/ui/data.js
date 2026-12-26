@@ -49,10 +49,10 @@ export const MEDALS = { platinum: 'Platinum', gold: 'Gold', silver: 'Silver', br
 
 /** Defaults for the settings object. Pure Manual Drive, 60 FPS thermal cap, zero AI overlays by default! */
 export const SETTINGS = {
-  version: 5, quality: 'auto', renderScale: 100, motionBlur: 45, fpsCap: 60, showFps: false,
-  cameraDistance: 'mid', cameraShake: 40,
-  volumeEngine: 85, volumeForest: 70, volumeMusic: 40,
-  steerHelp: 'light', driveMode: 'manual', steerLayout: 'buttons', autoLane: false, guideLine: false, haptics: true, gears: 'auto', units: 'kmh', language: 'en',
+  version: 6, quality: 'auto', renderScale: 100, motionBlur: 35, fpsCap: 60, showFps: false,
+  cameraDistance: 'mid', cameraShake: 32,
+  volumeEngine: 85, volumeForest: 70, volumeMusic: 35,
+  steerHelp: 'light', driveMode: 'manual', steerLayout: 'buttons', autoLane: false, guideLine: false, rivalGhost: false, haptics: true, gears: 'auto', units: 'kmh', language: 'en',
 };
 
 export const QUALITY = [

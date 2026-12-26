@@ -9,11 +9,22 @@ if (!CHECK && !fresh()) await bake();
 const SRC = process.argv.includes('--stage') ? path.join(ROOT, '.cache/stage') : ROOT; // --stage: the tested copy of the sources, see stage.mjs
 const r = await esbuild.build({ ...ESBUILD, entryPoints: [path.join(SRC, 'src/main.js')], format: 'iife', minify: true, legalComments: 'none' });
 if (CHECK) { console.log('bundles, nothing written'); process.exit(0); }
-const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--'), world = fs.readFileSync(path.join(ROOT, '.cache/world.small')).toString('base64');
+const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
+const worldPath = path.join(ROOT, '.cache/world.small');
+const worldBuf = fs.readFileSync(worldPath);
 const mark = '<script type="module" src="/src/main.js"></script>', page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'); if (!page.includes(mark)) throw new Error('script tag not found in index.html');
-const html = page.replace(mark, () => `<script type="text/plain" id="world-data">${world}</script>\n<script>${js}</script>`);
-const out = path.join(ROOT, 'SAKURA-DRIFT.html'); fs.writeFileSync(out, html);
-const distDir = path.join(ROOT, 'dist'); fs.mkdirSync(distDir, { recursive: true }); fs.writeFileSync(path.join(distDir, 'index.html'), html);
+// Fast slim dist/index.html fetches binary dist/world.small directly (saves ~90 MB RAM & ~4s parse on phones!)
+const distDir = path.join(ROOT, 'dist'); fs.mkdirSync(distDir, { recursive: true });
+fs.writeFileSync(path.join(distDir, 'world.small'), worldBuf);
+const distHtml = page.replace(mark, () => `<script>${js}</script>`);
+fs.writeFileSync(path.join(distDir, 'index.html'), distHtml);
+// Keep slim standalone file marker too
+const out = path.join(ROOT, 'SAKURA-DRIFT.html');
+if (worldBuf.length < 10e6) {
+  fs.writeFileSync(out, page.replace(mark, () => `<script type="text/plain" id="world-data">${worldBuf.toString('base64')}</script>\n<script>${js}</script>`));
+} else {
+  fs.writeFileSync(out, distHtml);
+}
 // Copy studio Vorbis .ogg audio loops into dist/audio/ (zero base64 bloat in JS bundle!)
 const pubAudio = path.join(ROOT, 'public', 'audio');
 if (fs.existsSync(pubAudio)) {
@@ -21,4 +32,4 @@ if (fs.existsSync(pubAudio)) {
   fs.mkdirSync(dstAudio, { recursive: true });
   for (const f of fs.readdirSync(pubAudio)) if (f.endsWith('.ogg')) fs.copyFileSync(path.join(pubAudio, f), path.join(dstAudio, f));
 }
-console.log(out, `${(html.length / 1e6).toFixed(2)} MB (code ${(js.length / 1e6).toFixed(2)}, landscape ${(world.length / 1e6).toFixed(2)})`);
+console.log(distDir, `index ${(distHtml.length / 1e6).toFixed(2)} MB + world.small ${(worldBuf.length / 1e6).toFixed(2)} MB`);

@@ -186,7 +186,7 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
   let zone = '', zoneT = 0;
   function explore(dt) {
     zoneT -= dt; if (zoneT <= 0) { zoneT = 0.5; const name = world.placeName?.(st.pos[0], st.pos[2]); if (name && name !== zone) { zone = name; if (g.kind === 'free') ui.toast(name, { kind: 'place' }); } }
-    layout.lanterns.forEach((l, i) => { if (found.has(i)) return; const d = Math.hypot(l.x - st.pos[0], l.z - st.pos[2]); if (d < 8.5) { found.add(i); store.set('lanterns', [...found]); g.lit = { i, t: 0 }; ui.setLantern?.(i); audio.oneShot('lantern'); buzz(35); vehicle.addBoost(45); const rew = prog?.award(150, 120); ui.callout?.('+150 COINS · LANTERN', 'gold'); if (rew?.leveledUp) ui.callout?.(`RANK ${rew.level}!`, 'emerald'); ui.toast(found.size >= layout.lanterns.length ? 'Every lantern is lit!' : tr('Lantern found, {0} of {1}', found.size, layout.lanterns.length), { icon: 'lantern' }); } });
+    layout.lanterns.forEach((l, i) => { if (found.has(i)) return; const d = Math.hypot(l.x - st.pos[0], l.z - st.pos[2]); if (d < 8.5) { found.add(i); store.set('lanterns', [...found]); g.lit = { i, t: 0 }; ui.setLantern?.(i); audio.oneShot('lantern'); buzz(25); vehicle.addBoost(45); prog?.award(150, 120); ui.toast(found.size >= layout.lanterns.length ? 'All 12 lanterns lit' : tr('Lantern {0}/{1}', found.size, layout.lanterns.length), { icon: 'lantern' }); } });
     if (g.lit) { g.lit.t += dt; world.props?.setLantern?.(g.lit.i, Math.min(1, g.lit.t / 1.6)); if (g.lit.t > 1.6) g.lit = null; }
   }
 
@@ -209,24 +209,21 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
       if (g.mode === 'result') { inp.throttle = 0; inp.brake = 0.7; inp.steer = 0; inp.boost = 0; inp.handbrake = Math.abs(st.speed) < 2 ? 1 : 0; }
       vehicle.step(dt, inp); const v = st;
       G.uBoost.value = st.boostPower || 0;
-      if (driving && st.boosting && !wasBoost) { buzz(24); audio.chime?.('boost'); ui.callout?.('NITRO BOOST!', 'emerald'); }
+      if (driving && st.boosting && !wasBoost) { buzz(18); audio.chime?.('boost'); }
       wasBoost = !!st.boosting;
-      // Big Air jumps & Speed Demon bursts!
+      // Big Air jumps & Speed Demon bursts (subtle quiet rewards — zero flashing center-screen text!)
       if (driving && st.airborne) g.maxAir = Math.max(g.maxAir || 0, st.airTime || 0);
       else if (driving && (g.maxAir || 0) > 0.35) {
         const air = g.maxAir; g.maxAir = 0;
         const airCoins = Math.round(50 + air * 65);
-        vehicle.addBoost(30); buzz(32); audio.chime?.('air');
-        const rew = prog?.award(airCoins, airCoins);
-        ui.callout?.(`BIG AIR! +${airCoins}`, 'sakura');
-        if (rew?.leveledUp) ui.callout?.(`RANK ${rew.level}!`, 'emerald');
+        vehicle.addBoost(30); buzz(22); prog?.award(airCoins, airCoins);
       } else g.maxAir = 0;
       if (driving && prog) {
         const kmhNow = Math.round(Math.abs(st.speed) * 3.6);
-        if (kmhNow >= 250 && g.speedHit < 250) { g.speedHit = 250; prog.award(90, 80); audio.chime?.('mission'); ui.callout?.('HYPERSONIC 250+!', 'sakura'); }
-        else if (kmhNow >= 200 && g.speedHit < 200) { g.speedHit = 200; prog.award(45, 40); audio.chime?.('air'); ui.callout?.('SPEED DEMON 200+!', 'emerald'); }
+        if (kmhNow >= 250 && g.speedHit < 250) { g.speedHit = 250; prog.award(90, 80); }
+        else if (kmhNow >= 200 && g.speedHit < 200) { g.speedHit = 200; prog.award(45, 40); }
         if (kmhNow < 150) g.speedHit = 0;
-        const doneM = prog.track('topKmh', kmhNow, true); for (const m of doneM) { audio.chime?.('mission'); ui.toast(`Mission done: +${m.reward} coins`, { icon: 'coin' }); }
+        prog.track('topKmh', kmhNow, true);
       }
       // 3D Collectible Coins & Nitro Boost Orbs
       if (driving && world.collectibles) {
@@ -248,25 +245,22 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
       if (st.impact > 1.2) { cams.addShake(Math.min(1, st.impact * 0.09) * g.shake); buzz(Math.min(45, Math.round(st.impact * 5))); input.rumble(st.impact * 0.12, st.impact * 0.08, 140); }
       if (vehicle.isStuck && driving && (g.stuckT = (g.stuckT || 0) + dt) > 1.8) { g.stuckT = 0; resetCar(); } else if (!vehicle.isStuck) g.stuckT = 0;
       if (st.gear !== wasGear) { if (st.gear > 0 && wasGear > 0) audio.oneShot('shift'); wasGear = st.gear; }
-      if (driving && g.race && g.countdown === null) { const ev = g.race.update(dt, v.pos[0], v.pos[2], heading(), v.speed); if (ev === 'checkpoint') { audio.oneShot('checkpoint'); vehicle.addBoost(20); buzz(16); prog?.award(25, 20); world.gates?.next(g.race.next); } if (ev === 'finish') finish(); else if (g.race.missed && g.race.off < 8 && g.missed !== g.race.next) { g.missed = g.race.next; ui.toast(input.device === 'keyboard' ? 'Gate missed. R puts you in front of it.' : 'Gate missed. Reset puts you in front of it.', { icon: 'reset' }); } }
+      if (driving && g.race && g.countdown === null) { const ev = g.race.update(dt, v.pos[0], v.pos[2], heading(), v.speed); if (ev === 'checkpoint') { audio.oneShot('checkpoint'); vehicle.addBoost(20); buzz(14); prog?.award(25, 20); world.gates?.next(g.race.next); const tot = g.race.route.checkpoints.length - 1; ui.toast(g.race.next === 0 ? 'FINAL SECTOR · FINISH AHEAD' : `GATE ${g.race.next - 1}/${tot}`); } if (ev === 'finish') { ui.toast(g.stage ? `STAGE ${String(g.stage.id).padStart(2, '0')} FINISHED` : 'FINISH'); finish(); } else if (g.race.missed && g.race.off < 8 && g.missed !== g.race.next) { g.missed = g.race.next; ui.toast('Gate missed — tap LANE'); } }
       if (driving && st.boosting && prog) { const doneM = prog.track('boostSec', dt); for (const m of doneM) { audio.chime?.('mission'); ui.toast(`Mission done: +${m.reward} coins`, { icon: 'coin' }); } }
       if (driving && (g.kind === 'drift' || g.kind === 'free') && g.countdown === null) {
         const dev = g.drift.update(dt, st);
-        if (dev === 'lost') { audio.oneShot('impact'); buzz(28); }
-        else if (dev === 'tier') { ui.callout?.(g.drift.state.callout, g.drift.state.multiplier >= 4 ? 'sakura' : 'gold'); audio.chime?.('driftTier'); buzz(15); }
+        if (dev === 'lost') { audio.oneShot('impact'); buzz(20); }
         else if (dev === 'bank') {
-          const pts = g.drift.state.lastBank, bonusC = Math.min(180, Math.round(pts / 20)), rew = prog?.award(bonusC, Math.round(bonusC * 0.9));
-          const doneM = prog?.track('driftPts', pts) || [];
-          audio.chime?.('coin'); ui.callout?.(`+${bonusC} COINS`, 'gold');
-          if (rew?.leveledUp) ui.callout?.(`RANK ${rew.level}!`, 'emerald');
-          for (const m of doneM) { audio.chime?.('mission'); ui.toast(`Mission done: +${m.reward} coins`, { icon: 'coin' }); }
+          const pts = g.drift.state.lastBank, bonusC = Math.min(180, Math.round(pts / 20));
+          prog?.award(bonusC, Math.round(bonusC * 0.9)); prog?.track('driftPts', pts);
         }
       }
       if (driving) explore(dt);
     } else if (g.mode === 'menu') { G.uBoost.value = 0; vehicle.step(dt, { throttle: 0, brake: 1, steer: 0, handbrake: 1, boost: 0, gearUp: false, gearDown: false, autoGears: true }); }
     const target = inp.brake > 0.05 && driving ? 1 : 0; car.uniforms.uBrake.value += (target - car.uniforms.uBrake.value) * Math.min(1, dt * 18); if (driving) car.uniforms.uDirt.value = Math.max(0.12, Math.min(1, car.uniforms.uDirt.value + dt * (g.cond === 'rain' ? -0.012 : 0.0016) * Math.min(1, Math.abs(st.speed) / 12)));
     car.update(st);
-    if (ghostCar) { const gh = g.race?.best?.ghost, on = driving && g.kind === 'time' && gh && g.countdown === null && ghostPose(gh, g.race.time, gp); ghostCar.root.visible = !!on; if (on) ghostCar.pose(gp, layout, dt); }
+    // Duplicate ghostCar OFF by default (user reported seeing a white duplicate car!) — enable only if rivalGhost toggled on.
+    if (ghostCar) { const gh = g.race?.best?.ghost, on = !!(settings().rivalGhost && driving && g.kind === 'time' && gh && g.countdown === null && ghostPose(gh, g.race.time, gp)); ghostCar.root.visible = on; if (on) ghostCar.pose(gp, layout, dt); }
 
     // camera
     const back = driving && input.held('look'); if (back !== g.back) { g.back = back; engine.post.reset = engine.shadows.force = true; }
@@ -289,7 +283,9 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
     engine.render(cams.camera, g.paused && !g.photo ? 1e-4 : dt);
     if (g.saveNext) { g.saveNext = false; try { canvas.toBlob(b => { if (!b) return ui.toast('Saving did not work'); savePicture(b).then(() => ui.toast('Picture saved', { icon: 'camera' }), () => ui.toast('Saving did not work')); }, 'image/png'); } catch { ui.toast('Saving did not work'); } }
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { audio.suspend?.(); pause(); }
+  });
   onBridge();
   return { frame, onAction, vehicle, cams, input, state: g, play, toMenu, setConditions, applySettings, applyGarage, place, found, get car() { return car; }, setCar(next) { car = next; } };
 }

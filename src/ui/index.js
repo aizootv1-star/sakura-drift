@@ -85,10 +85,10 @@ export function createUI(root, { store, onAction = () => {} } = {}) {
   const turnHint = () => h('div.rotate', {}, icon(ICONS.rotate), h('p', {}, 'Turn your device sideways'), h('button', { type: 'button', tabindex: '-1', onclick: () => hold(false) }, 'To the pause menu'));
   const ui = h('div.ui');
   const saved = db.get('settings');
-  if (saved && (!saved.version || saved.version < 5)) {
-    saved.version = 5; saved.quality = 'auto'; saved.driveMode = 'manual';
+  if (saved && (!saved.version || saved.version < 6)) {
+    saved.version = 6; saved.quality = 'auto'; saved.driveMode = 'manual';
     saved.steerLayout = saved.steerLayout || 'buttons';
-    saved.autoLane = false; saved.guideLine = false; saved.fpsCap = 60; saved.steerHelp = 'light';
+    saved.autoLane = false; saved.guideLine = false; saved.rivalGhost = false; saved.fpsCap = 60; saved.steerHelp = 'light';
   }
   const prefs = { ...SETTINGS, ...saved }, car = { paint: PAINTS[0].id, rim: RIMS[0].id, ...db.get('garage') };
   setLanguage(prefs.language);
@@ -106,13 +106,16 @@ export function createUI(root, { store, onAction = () => {} } = {}) {
   };
   const askExit = () => {
     if (exitDialog) { closeExit(); return; }
-    exitDialog = h('div.exit-modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Exit game' },
-      h('div.exit-card', {},
-        h('h2', {}, 'Exit Sakura Drift?'),
-        h('p', {}, 'Your coins, rank & cars are saved safely.'),
+    // Clean horizontal full-width band quit dialog (navigation button / gesture friendly!)
+    exitDialog = h('div.exit-modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Confirm quit', onclick: e => { if (e.target === exitDialog) closeExit(); } },
+      h('div.exit-band', {},
+        h('div.exit-info', {},
+          h('h2', {}, 'INFORMATION'),
+          h('i.exit-bar'),
+          h('p', {}, 'Confirm to quit?')),
         h('div.exit-btns', {},
-          h('button.exit-cancel', { type: 'button', onclick: closeExit }, 'Cancel'),
-          h('button.exit-confirm', { type: 'button', onclick: doExit }, 'Exit Game'))));
+          h('button.exit-cancel', { type: 'button', onclick: closeExit }, 'CANCEL'),
+          h('button.exit-confirm', { type: 'button', onclick: doExit }, 'OK'))));
     ui.append(exitDialog);
   };
   const backOrExit = () => {
