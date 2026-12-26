@@ -5,7 +5,7 @@ import { createLayout } from './layout.js';
 import { TREE_SPECS, SPECIES } from './layout/scatter.js';
 import { createTerrain, prepareTerrain, buildConifers, buildBroadleaf, buildPlants, buildProps, buildRocks } from './parts.js';
 import { createGates } from './gates.js';
-import { createCollectibles } from './collectibles.js';
+import { createGantry } from './gantry.js';
 import { createGuideLine } from './guideline.js';
 import { createCascade } from './cascade.js';
 import { createWater } from './water.js';
@@ -101,12 +101,13 @@ export async function createWorld(engine, progress = () => {}) {
   };
   await thicken(engine.quality, false); engine.onLevel = q => { thicken(q); };
   props.place(layout.props, layout); createWater(engine, layout); createCascade(engine, layout, rocks.boulder);
-  const gates = createGates(engine, layout), collectibles = createCollectibles(engine, layout), guideline = createGuideLine(engine, layout), C = layout.creek, brook = { near: 0, x: 0, z: 0 };
+  const gates = createGates(engine, layout), gantry = createGantry(engine, layout), guideline = createGuideLine(engine, layout), C = layout.creek, brook = { near: 0, x: 0, z: 0 };
+  guideline.setEnabled(false); // keep road natural (no neon laser); corner chevron math remains active!
   await step(0.93, 'Light between the leaves'); engine.bakeVisibility(new Float32Array(crowns));
 
   // where the car waits in the menu: on the start lane, looking at the junction with the notice board
   const home = { x: 2.2, z: 40, heading: Math.PI }, world = {
-    layout, terrain, props, gates, collectibles, guideline, home, freeStart: onLane(layout, 5, 92, Math.PI),
+    layout, terrain, props, gates, gantry, collectibles: null, guideline, home, freeStart: onLane(layout, 5, 92, Math.PI),
     medals: Object.fromEntries(layout.routes.map(r => [r.id, medals(r)])),
     update(camera, dt, t) { terrain.update(camera, dt); props.update?.(dt, { time: t, camera }); gates.update?.(dt); },
     setNight(v) { props.setNight?.(v); },

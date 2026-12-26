@@ -78,13 +78,17 @@ jobs:
               t = re.sub(r"com\.android\.tools\.build:gradle:[0-9.]+", "com.android.tools.build:gradle:8.7.3", t)
               bg.write_text(t)
 
-          # 2. AndroidManifest.xml -> sensorLandscape, hardwareAccelerated, keepScreenOn
+          # 2. AndroidManifest.xml -> hard sensorLandscape, hardwareAccelerated, keepScreenOn
           mf = pathlib.Path("android/app/src/main/AndroidManifest.xml")
           t = mf.read_text()
           if "android:hardwareAccelerated" not in t:
               t = t.replace("<application", '<application android:hardwareAccelerated="true"', 1)
-          if "android:screenOrientation" not in t:
+          if "android:screenOrientation" in t:
+              t = re.sub(r'android:screenOrientation="[^"]*"', 'android:screenOrientation="sensorLandscape"', t)
+          else:
               t = t.replace('android:name=".MainActivity"', 'android:name=".MainActivity" android:screenOrientation="sensorLandscape"', 1)
+          if "android:resizeableActivity" not in t:
+              t = t.replace('android:name=".MainActivity"', 'android:name=".MainActivity" android:resizeableActivity="false"', 1)
           if "android.permission.VIBRATE" not in t:
               t = t.replace("<application", '<uses-permission android:name="android.permission.VIBRATE" />\n    <application', 1)
           mf.write_text(t)
@@ -94,6 +98,7 @@ jobs:
           if ma.exists():
               ma.write_text('''package com.sakuradrift.game;
 
+          import android.content.pm.ActivityInfo;
           import android.graphics.Rect;
           import android.os.Build;
           import android.os.Bundle;
@@ -122,6 +127,7 @@ jobs:
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
+                  setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                   super.onCreate(savedInstanceState);
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                   hideSystemBars();
@@ -237,4 +243,4 @@ jobs:
           gh release delete "$TAG" -y || true
           gh release create "$TAG" out/* \
             --title "Sakura Drift Android ($TAG)" \
-            --notes "SAKURA DRIFT v3.0 — Restored photoreal Komorebi sunbeams/AO/shadows on flagship phones, thermal FPS cap (30/60/Max), Nano Banana hero splash & icon, 1-Tap PLAY launch, 3D curvature-colored racing guide ribbon, sky checkpoint beacons, turn alerts, always-visible LANE reset button + Auto-Lane Assist, embossed 3D metallic Sakura gold medallions & aero nitro capsules, fixed audio rate/limiter, Android Back intercept + edge-swipe exclusion + Exit Game button."
+            --notes "SAKURA DRIFT v4.0.0 — Zero-lag .ogg studio audio engine (no high-speed cutout!), anti-heat thermal pipeline (24-frame probe + 10-step volumetric rays + 60/30 FPS cap), real Start/Finish Gantry Arch + 5 LED countdown lights + Checkered Finish Line + Japanese corner chevron boards, 10-Stage Touge Campaign with 3-Star mastery, pure Manual Drive (auto removed), hard landscape lock, gesture quit dialog & smoked-glass motorsport UI."

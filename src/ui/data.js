@@ -47,12 +47,12 @@ export const MODEL = { name: 'Kaze V12', specs: [['Power', '740 hp'], ['Torque',
 
 export const MEDALS = { platinum: 'Platinum', gold: 'Gold', silver: 'Silver', bronze: 'Bronze' };
 
-/** Defaults for the settings object. Percent values are 0..100, renderScale 50..100. */
+/** Defaults for the settings object. Pure Manual Drive, 60 FPS thermal cap, zero AI overlays by default! */
 export const SETTINGS = {
-  version: 4, quality: 'auto', renderScale: 100, motionBlur: 55, fpsCap: 60, showFps: false,
-  cameraDistance: 'mid', cameraShake: 45,
-  volumeEngine: 80, volumeForest: 70, volumeMusic: 45,
-  steerHelp: 'strong', driveMode: 'easy', autoLane: true, guideLine: true, haptics: true, gears: 'auto', units: 'kmh', language: 'en',
+  version: 5, quality: 'auto', renderScale: 100, motionBlur: 45, fpsCap: 60, showFps: false,
+  cameraDistance: 'mid', cameraShake: 40,
+  volumeEngine: 85, volumeForest: 70, volumeMusic: 40,
+  steerHelp: 'light', driveMode: 'manual', steerLayout: 'buttons', autoLane: false, guideLine: false, haptics: true, gears: 'auto', units: 'kmh', language: 'en',
 };
 
 export const QUALITY = [
@@ -67,14 +67,13 @@ export const QUALITY = [
 ];
 
 export const TIPS = [
-  'Tap LANE anytime if you wander off the road — instant recovery!',
-  'Follow the glowing road ribbon: green = fast, gold = curve, red = brake!',
-  'Drift through corners to charge your Nitro Boost gauge fast.',
-  'Easy Mode keeps Auto-Gas and gentle Auto-Lane Assist on for smooth driving.',
-  'Twelve glowing stone lanterns hide across the forest.',
-  'Hit Nitro on straights to unlock bonus speed points and flames.',
-  { keys: true, text: 'Press R to snap back onto the lane or Shift for Nitro Boost.' },
-  'Keep sliding within 3 seconds to build up to a 10× drift combo.',
+  'Pure manual throttle and braking keep rear traction planted through tight hairpins.',
+  'Read the trackside amber chevron boards — slow down early before sharp bends.',
+  'Cross the checkered Start/Finish arch to lock your stage time and earn up to 3 stars.',
+  'Tap LANE anytime if you slide off into the trees for an instant track recovery.',
+  'Hold Nitro on the straightaways to chase 3-star target times.',
+  'Twelve stone lanterns hide across the mountain roads in Free Drive.',
+  { keys: true, text: 'Hold Shift or B for Nitro. Press R to reset to the lane.' },
 ];
 
 export const PHOTO = { fov: 45, focus: 5, aperture: 2.8, exposure: 0, tilt: 0 };

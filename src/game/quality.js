@@ -37,10 +37,11 @@ export function createQuality(engine, canvas) {
     }
     if (q.raised > 0) { q.patience = Math.min(240, (q.patience || 8) * 3); q.raised = 0; } // the sharper picture did not hold, so wait longer before the next try
     if (spare) { if (i > 0) move(i - 1, 'trial', 4); return; } // fewer pixels do not help here, fewer objects might
-    if (q.ema > 1 / 26 && i > 0) { q.top = i - 1; move(i - 1, 'down', 2); q.test.top = i; return; } // far off: change the level at once and never climb back
-    if (q.scale > Math.max(0.8, floor() + 0.01)) q.scale = Math.max(0.78, floor(), q.scale * 0.9);
-    else if (i > 0) { const top = q.top; if ((fails[q.level] = (fails[q.level] || 0) + 1) > 1) q.top = i - 1; move(i - 1, 'down', 2.5); q.test.top = top; return; } // too much twice: not tried again
-    else if (q.scale > Math.max(0.6, floor()) + 0.01) q.scale = Math.max(0.6, floor(), q.scale * 0.92); else return;
+    if (q.ema > 1 / 24 && i > 0) { q.top = i - 1; move(i - 1, 'down', 3); q.test.top = i; return; } // sustained very slow frame rate: drop tier safely
+    if (q.scale > Math.max(0.76, floor() + 0.01)) q.scale = Math.max(0.74, floor(), q.scale * 0.90);
+    else if (q.scale > Math.max(0.64, floor()) + 0.01) q.scale = Math.max(0.62, floor(), q.scale * 0.92); // trim scale first so sunbeams/AO/shadows stay ON!
+    else if (i > 0) { const top = q.top; if ((fails[q.level] = (fails[q.level] || 0) + 1) > 1) q.top = i - 1; move(i - 1, 'down', 3); q.test.top = top; return; }
+    else return;
     q.resize(); q.cool = 2.5;
   };
   return q;

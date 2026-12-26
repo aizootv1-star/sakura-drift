@@ -6,6 +6,7 @@ import { createInput } from './input.js';
 import { createCameras } from './camera.js';
 import { createRace, ghostPose } from './race.js';
 import { createDrift } from './drift.js';
+import { STAGES, stageStars, stageTargetObj } from './stages.js';
 import { store } from './store.js';
 import { CAR } from '../assets/car/spec.js';
 import { PAINTS, RIMS, medalFor } from '../ui/index.js';
@@ -66,47 +67,67 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
     return r?.road?.name || 'Free Drive';
   };
 
-  async function play({ mode, route, conditions }) {
+  async function play({ mode, route, conditions, stageId = null }) {
     await cut(async () => {
       prog?.resetRun();
-      world.collectibles?.reset?.();
-      world.collectibles?.setVisible?.(true);
-      setConditions(conditions || g.cond); ghostCar && (ghostCar.root.visible = false); g.drift.reset(); g.race = null; g.countdown = null; g.hudOff = false; g.missed = 0; g.kind = mode; g.sections = []; g.coinStreak = 0; g.coinT = 0; g.maxAir = 0; g.speedHit = 0;
-      if (mode === 'free') { place(world.freeStart || home); world.guideline?.showFree?.(); }
-      else { const R = layout.routes.find(r => r.id === route) || layout.routes[0]; g.race = createRace(R, mode === 'time' ? store.get('ghost:' + R.id) : null); place(R.start); g.countdown = 3.4; world.gates?.show(R); world.guideline?.showRoute?.(R); }
-      world.guideline?.setEnabled?.(settings().guideLine !== false);
-      if (mode === 'free') world.gates?.hide();
+      g.stage = stageId ? STAGES.find(s => s.id === stageId) || null : null;
+      if (g.stage) { mode = g.stage.mode; route = g.stage.route; conditions = g.stage.cond; }
+      setConditions(conditions || g.cond); ghostCar && (ghostCar.root.visible = false); g.drift.reset(); g.race = null; g.countdown = null; g.hudOff = false; g.missed = 0; g.kind = mode; g.sections = []; g.maxAir = 0; g.speedHit = 0;
+      if (mode === 'free') {
+        place(world.freeStart || home);
+        world.gates?.hide();
+        world.gantry?.hide?.();
+        world.guideline?.showFree?.();
+        world.guideline?.setEnabled?.(!!settings().guideLine);
+      } else {
+        const R = layout.routes.find(r => r.id === route) || layout.routes[0];
+        g.race = createRace(R, mode === 'time' ? store.get('ghost:' + R.id) : null);
+        place(R.start);
+        g.countdown = 3.4;
+        world.gates?.show(R);
+        world.gantry?.show?.(R);
+        world.gantry?.setCountdown?.(3);
+        world.guideline?.showRoute?.(R);
+        world.guideline?.setEnabled?.(!!settings().guideLine);
+      }
       cams.set(g.view || 'chase'); g.mode = 'drive'; g.paused = false; ui.showHud(mode, { route }); input.enable(true); g.lastCount = 4; g.rev = 0; g.music('drive');
     });
   }
   g.music = m => audio?.music?.play(m === 'drive' ? (g.cond === 'moon' ? 'night' : 'roam') : m);
 
   function finish() {
-    const R = g.race.route, all = bests(), old = all[R.id] || {}; g.mode = 'result'; input.enable(false); g.resultT = 0; audio.oneShot('finish'); buzz(45); cams.orbit.yaw = Math.atan2(cams.camera.position.x - st.pos[0], cams.camera.position.z - st.pos[2]); Object.assign(cams.orbit, { pitch: 0.16, dist: 6.2, auto: 0.12, shift: -1.1, roll: 0, lift: 0 }); g.camTo = null;
+    const R = g.race.route, all = bests(), old = all[R.id] || {}, stg = g.stage;
+    g.mode = 'result'; input.enable(false); g.resultT = 0; audio.oneShot('finish'); buzz(45);
+    cams.orbit.yaw = Math.atan2(cams.camera.position.x - st.pos[0], cams.camera.position.z - st.pos[2]);
+    Object.assign(cams.orbit, { pitch: 0.16, dist: 6.2, auto: 0.12, shift: -1.1, roll: 0, lift: 0 }); g.camTo = null;
     const medals = world.medals[R.id];
     const doneM = prog?.track('runs', 1) || [];
-    for (const m of doneM) ui.toast(`Mission done: +${m.reward} coins`, { icon: 'coin' });
+    for (const m of doneM) ui.toast(`Bonus: +${m.reward} CR`);
     if (g.kind === 'time') {
       const t = g.race.time, best = old.time ?? null, prev = g.race.best, splits = g.race.splits, S = 4, sections = []; let last = 0;
-      for (let i = 0; i < S; i++) { const k = Math.round(((i + 1) * splits.length) / S) - 1, end = splits[k], b0 = i && prev?.splits ? prev.splits[Math.round((i * splits.length) / S) - 1] : 0, b1 = prev?.splits?.[k]; sections.push({ name: ['First sector', 'Second sector', 'Third sector', 'Finish'][i], time: end - last, delta: b1 !== undefined ? end - last - (b1 - b0) : null }); last = end; }
-      const medal = t <= medals.time.gold * 0.90 ? 'platinum' : medalFor(medals.time, t, 'time');
-      const next = medal === 'platinum' ? null : medal === 'gold' ? { medal: 'platinum', value: +(medals.time.gold * 0.90).toFixed(2) } : nextGoal(t, medals.time, 'time');
-      const bonus = { platinum: 320, gold: 200, silver: 120, bronze: 70 }[medal] || 40;
-      const rew = prog?.award(bonus + (best === null || t < best ? 60 : 0), bonus) || { coins: bonus, xp: bonus };
-      if (medal) setTimeout(() => audio.oneShot('medal'), 1700);
+      for (let i = 0; i < S; i++) { const k = Math.round(((i + 1) * splits.length) / S) - 1, end = splits[k], b0 = i && prev?.splits ? prev.splits[Math.round((i * splits.length) / S) - 1] : 0, b1 = prev?.splits?.[k]; sections.push({ name: ['Sector 1', 'Sector 2', 'Sector 3', 'Finish'][i], time: end - last, delta: b1 !== undefined ? end - last - (b1 - b0) : null }); last = end; }
+      const target = stg ? stageTargetObj(stg) : medals.time;
+      const stars = stg ? stageStars(stg, t) : undefined;
+      if (stg) prog?.completeStage?.(stg.id, stars);
+      const medal = t <= target.gold * 0.90 ? 'platinum' : medalFor(target, t, 'time');
+      const next = stg ? (stars < 3 ? { value: stg.stars[stars] } : null) : nextGoal(t, target, 'time');
+      const bonus = stg ? Math.round(stg.reward * (0.35 + stars * 0.3)) : ({ platinum: 320, gold: 200, silver: 120, bronze: 70 }[medal] || 40);
+      prog?.award(bonus + (best === null || t < best ? 60 : 0), bonus);
       if (best === null || t < best) { all[R.id] = { ...old, time: t }; store.set('bests', all); store.set('ghost:' + R.id, { time: t, splits, ghost: g.race.ghost }); }
       const reward = prog ? prog.runSummary() : { coins: bonus, xp: bonus };
-      setTimeout(() => { g.music('result'); ui.setScreen('result', { mode: 'time', route: R.id, name: R.name, time: t, best, medal, sections, next, reward, level: rew.level }); }, 1400);
+      setTimeout(() => { g.music('result'); ui.setScreen('result', { mode: 'time', stageId: stg?.id, stars, route: R.id, name: stg ? stg.title : R.name, time: t, best, medal, sections, next, reward }); }, 900);
     } else {
       g.drift.bank(); const s = { ...g.drift.state }, t = g.race.time, best = old.drift ?? null;
-      const medal = s.score >= medals.drift.gold * 1.35 ? 'platinum' : medalFor(medals.drift, s.score, 'drift');
-      const next = medal === 'platinum' ? null : medal === 'gold' ? { medal: 'platinum', value: Math.round(medals.drift.gold * 1.35) } : nextGoal(s.score, medals.drift, 'drift');
-      const bonus = { platinum: 350, gold: 220, silver: 140, bronze: 80 }[medal] || 45;
-      prog?.award(bonus + Math.round(s.score / 50), bonus + Math.round(s.score / 40));
-      if (medal) setTimeout(() => audio.oneShot('medal'), 1700);
+      const target = stg ? stageTargetObj(stg) : medals.drift;
+      const stars = stg ? stageStars(stg, s.score) : undefined;
+      if (stg) prog?.completeStage?.(stg.id, stars);
+      const medal = s.score >= target.gold * 1.35 ? 'platinum' : medalFor(target, s.score, 'drift');
+      const next = stg ? (stars < 3 ? { value: stg.stars[stars] } : null) : nextGoal(s.score, target, 'drift');
+      const bonus = stg ? Math.round(stg.reward * (0.35 + stars * 0.3)) : ({ platinum: 350, gold: 220, silver: 140, bronze: 80 }[medal] || 45);
+      prog?.award(bonus + Math.round(s.score / 50), bonus);
       if (best === null || s.score > best) { all[R.id] = { ...old, drift: s.score }; store.set('bests', all); }
       const reward = prog ? prog.runSummary() : { coins: bonus, xp: bonus };
-      setTimeout(() => { g.music('result'); ui.setScreen('result', { mode: 'drift', route: R.id, name: R.name, score: s.score, best, medal, next, reward, facts: [['Longest drift', `${Math.round(s.longest)} m`], ['Widest angle', `${Math.round(s.maxAngle)}°`], ['Best chain', points(s.best)], ['Time', time(t)]] }); }, 1400);
+      setTimeout(() => { g.music('result'); ui.setScreen('result', { mode: 'drift', stageId: stg?.id, stars, route: R.id, name: stg ? stg.title : R.name, score: s.score, best, medal, next, reward, facts: [['Longest drift', `${Math.round(s.longest)} m`], ['Max angle', `${Math.round(s.maxAngle)}°`], ['Best chain', points(s.best)], ['Time', time(t)]] }); }, 900);
     }
   }
   const nextGoal = (v, m, mode) => { for (const k of ['bronze', 'silver', 'gold']) if (mode === 'time' ? v > m[k] : v < m[k]) return { medal: k, value: m[k] }; return null; };
@@ -116,7 +137,7 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
   function resetCar() { const p = g.race ? g.race.resetPose() : nearestPose(); place(p); ui.toast('Back on the lane', { icon: 'reset' }); }
   function nearestPose() { const r = layout.nearestRoad(st.pos[0], st.pos[2]); if (!r?.road) return home; const R = r.road, i = Math.max(0, Math.min(R.n - 1, Math.round(r.s / R.step))); const h = Math.atan2(R.tx[i], R.tz[i]), a = Math.abs(Math.atan2(Math.sin(h - heading()), Math.cos(h - heading()))); return { x: R.x[i], z: R.z[i], heading: a > Math.PI / 2 ? h + Math.PI : h }; }
 
-  function toMenu(to = 'menu') { return cut(async () => { g.mode = 'menu'; g.countdown = null; g.rev = 0; g.race = null; g.kind = null; g.photo = null; g.paused = false; world.gates?.hide(); world.guideline?.hide?.(); world.collectibles?.setVisible?.(false); ghostCar && (ghostCar.root.visible = false); engine.post.settings.dof = null; engine.post.settings.exposure = 1; atHome(to); input.enable(false); audio.resume?.(); audio.oneShot('uiBack'); g.music('menu'); }); }
+  function toMenu(to = 'menu') { return cut(async () => { g.mode = 'menu'; g.countdown = null; g.rev = 0; g.race = null; g.kind = null; g.stage = null; g.photo = null; g.paused = false; world.gates?.hide(); world.gantry?.hide?.(); world.guideline?.hide?.(); ghostCar && (ghostCar.root.visible = false); engine.post.settings.dof = null; engine.post.settings.exposure = 1; atHome(to); input.enable(false); audio.resume?.(); audio.oneShot('uiBack'); g.music('menu'); }); }
   const CAMS = { title: { yaw: 1.56, pitch: 0.24, dist: 6.9, fov: 44, shift: 0.25, auto: 0.008 }, menu: { yaw: 0.72, pitch: 0.075, dist: 5.6, fov: 44, shift: -1.15, auto: 0.02 }, garage: { yaw: 0.95, pitch: 0.12, dist: 5.4, fov: 42, shift: -0.95, auto: 0.09 }, routes: { yaw: 2.3, pitch: 0.16, dist: 7.4, fov: 44, shift: -1.2, auto: 0.02 }, conditions: { yaw: 2.75, pitch: 0.12, dist: 7.8, fov: 48, shift: -1.0, auto: 0.02 }, settings: { yaw: 0.72, pitch: 0.075, dist: 5.6, fov: 44, shift: -1.15, auto: 0.02 } };
   function menuCam(name, smooth = false) { const c = CAMS[name]; if (!c) return; if (smooth) g.camTo = { ...c }; else { Object.assign(cams.orbit, c); g.camTo = null; } }
 
@@ -142,11 +163,12 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
 
   function onAction(name, p = {}) {
     if (name === 'start') { audio.resume?.(); g.music('menu'); g.want = 'menu'; cut(() => atHome(g.want)); }
-    else if (name === 'quickPlay') { audio.resume?.(); play({ mode: 'free', conditions: g.cond }); }
+    else if (name === 'playStage') { audio.resume?.(); play({ stageId: p.stageId || 1 }); }
+    else if (name === 'quickPlay') { audio.resume?.(); play({ stageId: prog?.unlockedStage || 1 }); }
     else if (name === 'laneReset') { if (g.mode === 'drive' && !g.paused) { resetCar(); buzz(16); } }
     else if (name === 'screen') { if (g.mode === 'menu') { g.want = p.name; if (p.name === 'title') cut(onBridge); else if (!g.bridge) menuCam(p.name, true); } else if (p.name === 'garage') menuCam('garage'); }
     else if (name === 'play') { audio.resume?.(); play(p); } else if (name === 'pause') pause(); else if (name === 'resume') resume();
-    else if (name === 'restart') play({ mode: g.kind, route: g.race?.route.id, conditions: g.cond }); else if (name === 'reset') { resume(); resetCar(); }
+    else if (name === 'restart') play({ stageId: g.stage?.id || null, mode: g.kind, route: g.race?.route.id, conditions: g.cond }); else if (name === 'reset') { resume(); resetCar(); }
     else if (name === 'quit') toMenu(p.to); else if (name === 'settings') applySettings();
     else if (name === 'garage') applyGarage(p); else if (name === 'car' && swapCar) swapCar(p.id); else if (name === 'conditions') { if (g.cond !== p.id) setConditions(p.id); }
     else if (name === 'photo') { if (p.open === true) openPhoto(); else if (p.open === false) { g.photo = null; Object.assign(cams.orbit, { roll: 0, fov: 44 }); engine.post.settings.dof = null; engine.post.settings.exposure = 1; ui.setScreen('pause', { mode: g.kind, name: g.race ? g.race.route.name : spot() }); } else if (p.photo) { Object.assign(g.photo, p.photo); applyPhoto(); } }
@@ -155,7 +177,7 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
     else if (name === 'touch') { Object.assign(input.touch, p, { active: true }); }
   }
   function applySettings() {
-    const s = settings(); audio.setMix({ engine: s.volumeEngine / 100, world: s.volumeForest / 100, music: s.volumeMusic / 100, ui: 0.8 }); quality.apply(s); world.guideline?.setEnabled?.(s.guideLine !== false); cams.distanceScale = { near: 0.88, mid: 1, far: 1.22 }[s.cameraDistance] ?? 1; g.shake = s.cameraShake / 50;
+    const s = settings(); audio.setMix({ engine: s.volumeEngine / 100, world: s.volumeForest / 100, music: s.volumeMusic / 100, ui: 0.8 }); quality.apply(s); world.guideline?.setEnabled?.(!!s.guideLine); cams.distanceScale = { near: 0.88, mid: 1, far: 1.22 }[s.cameraDistance] ?? 1; g.shake = s.cameraShake / 50;
     engine.post.settings.motionBlur = (s.motionBlur / 100) * 0.48; const help = { off: 0, none: 0, light: 0.75, strong: 1, full: 1 }[s.steerHelp] ?? 0.75; Object.assign(vehicle.aids, help ? { countersteer: help, stability: 0.5 + help * 0.5, traction: 1 } : { countersteer: 0.25, stability: 0.25, traction: 0.9 }); // "Off" keeps a rest of help, without any the car cannot be held with keys
   }
   function applyGarage(p) { const a = PAINTS.find(x => x.id === p.paint) || PAINTS[0], r = RIMS.find(x => x.id === p.rim) || RIMS[0]; car.setPaint(a); car.setRim(r.srgb); engine.post.reset = false; }
@@ -173,28 +195,17 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
   let wasGear = 1, wasBoost = false, fpsEma = 60; g.fade = 0; g.fadeTo = 1; g.coinStreak = 0; g.coinT = 0; g.maxAir = 0; g.speedHit = 0; world.collectibles?.setVisible?.(false);
 
   function frame(dt) {
-    dt = Math.min(dt, 0.1); g.time += dt; const inp = input.poll(dt); const easy = settings().driveMode === 'easy';
-    inp.autoGears = settings().gears !== 'manual' || input.device === 'touch' || easy;
+    dt = Math.min(dt, 0.1); g.time += dt; const inp = input.poll(dt);
+    // Pure Manual Drive (Auto-Gas & Auto-Lane removed per user request!).
+    inp.autoGears = settings().gears !== 'manual';
     const driving = g.mode === 'drive' && !g.paused;
-    if (driving && easy && g.countdown === null && inp.brake < 0.2 && inp.handbrake < 0.2) inp.throttle = Math.max(inp.throttle, 0.88);
-    // Gentle Auto-Lane Assist: softly guides the car back toward the road center if it wanders off-shoulder
-    // while driving forward (never fights deliberate corner drifts or active hard steering!).
-    if (driving && settings().autoLane !== false && g.countdown === null && st.speed > 4.5 && Math.abs(inp.steer) < 0.2) {
-      const nr = layout.nearestRoad(st.pos[0], st.pos[2]);
-      if (nr?.road && (nr.edge ?? 0) > 0.3) {
-        const R = nr.road, idx = Math.max(0, Math.min(R.n - 1, nr.index));
-        const dx = R.x[idx] - st.pos[0], dz = R.z[idx] - st.pos[2];
-        const distCenter = Math.hypot(dx, dz) || 1;
-        const hNow = heading(), roadH = Math.atan2(R.tx[idx], R.tz[idx]);
-        const dirH = Math.cos(roadH - hNow) >= 0 ? roadH : roadH + Math.PI;
-        const targetX = R.x[idx] + Math.sin(dirH) * 9, targetZ = R.z[idx] + Math.cos(dirH) * 9;
-        const wantH = Math.atan2(targetX - st.pos[0], targetZ - st.pos[2]);
-        const err = Math.atan2(Math.sin(wantH - hNow), Math.cos(wantH - hNow));
-        inp.steer = Math.max(-0.55, Math.min(0.55, inp.steer + err * Math.min(1.1, distCenter * 0.16)));
-      }
-    }
     if (driving || g.mode === 'result') {
-      if (g.countdown !== null) { g.countdown -= dt; const c = Math.ceil(g.countdown); if (c !== g.lastCount) { g.lastCount = c; audio.oneShot(c > 0 ? 'countdown' : 'go'); } g.rev += (inp.throttle - g.rev) * Math.min(1, dt * 6); inp.throttle = 0; inp.brake = 0; inp.handbrake = 1; inp.boost = 0; inp.steer = 0; if (g.countdown <= 0) { g.countdown = null; g.race.start(); } }
+      if (g.countdown !== null) {
+        g.countdown -= dt; const c = Math.ceil(g.countdown);
+        if (c !== g.lastCount) { g.lastCount = c; audio.oneShot(c > 0 ? 'countdown' : 'go'); world.gantry?.setCountdown?.(c > 0 ? c : 0); }
+        g.rev += (inp.throttle - g.rev) * Math.min(1, dt * 6); inp.throttle = 0; inp.brake = 0; inp.handbrake = 1; inp.boost = 0; inp.steer = 0;
+        if (g.countdown <= 0) { g.countdown = null; g.race.start(); world.gantry?.setCountdown?.(null); }
+      }
       if (g.mode === 'result') { inp.throttle = 0; inp.brake = 0.7; inp.steer = 0; inp.boost = 0; inp.handbrake = Math.abs(st.speed) < 2 ? 1 : 0; }
       vehicle.step(dt, inp); const v = st;
       G.uBoost.value = st.boostPower || 0;
@@ -269,7 +280,7 @@ export function createGame({ engine, world, car: initialCar, ghostCar, audio, ui
     fpsEma += (Math.min(120, 1 / Math.max(dt, 0.004)) - fpsEma) * 0.1;
     if (g.mode === 'drive' && !g.paused) {
       hud.speed = Math.abs(st.speed); hud.rpm = rpm; hud.gear = g.countdown === null ? st.gear : 1; hud.x = st.pos[0]; hud.z = st.pos[2]; hud.heading = heading(); const r = g.race; hud.time = r ? r.time : 0; hud.delta = r ? r.delta : null; hud.progress = r ? r.progress : 0; hud.checkpoint = r ? r.next : 0; hud.countdown = g.countdown === null ? null : Math.max(0, Math.ceil(g.countdown)); hud.wrongWay = r ? r.wrongWay : false; hud.boost = st.boost ?? 100; hud.boosting = !!st.boosting; hud.coins = prog?.coins ?? 0; hud.rank = prog?.rank.level ?? 1; hud.fps = Math.round(fpsEma); hud.turnAhead = world.guideline?.getTurnAhead?.(st.pos[0], st.pos[2], hud.heading) || null;
-      if (r) { const cp = r.route.checkpoints[r.next]; const dm = cp ? Math.round(Math.hypot(cp.x - st.pos[0], cp.z - st.pos[2])) : 0; hud.gateInfo = `GATE ${r.next === 0 ? r.route.checkpoints.length : r.next}/${r.route.checkpoints.length} · ${dm}m`; } else hud.gateInfo = '';
+      if (r) { const cp = r.route.checkpoints[r.next]; const dm = cp ? Math.round(Math.hypot(cp.x - st.pos[0], cp.z - st.pos[2])) : 0; const stTag = g.stage ? `S${String(g.stage.id).padStart(2, '0')} · ` : ''; hud.gateInfo = r.next === 0 ? `${stTag}FINISH · ${dm}m` : `${stTag}GATE ${r.next}/${r.route.checkpoints.length - 1} · ${dm}m`; } else hud.gateInfo = '';
       const d = g.drift.state; hud.drift.score = d.score; hud.drift.chain = d.chain; hud.drift.multiplier = d.multiplier; hud.drift.hold = d.hold; hud.drift.angle = d.angle; ui.update(hud);
     }
     // fades run on real time

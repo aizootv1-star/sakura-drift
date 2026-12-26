@@ -14,4 +14,11 @@ const mark = '<script type="module" src="/src/main.js"></script>', page = fs.rea
 const html = page.replace(mark, () => `<script type="text/plain" id="world-data">${world}</script>\n<script>${js}</script>`);
 const out = path.join(ROOT, 'SAKURA-DRIFT.html'); fs.writeFileSync(out, html);
 const distDir = path.join(ROOT, 'dist'); fs.mkdirSync(distDir, { recursive: true }); fs.writeFileSync(path.join(distDir, 'index.html'), html);
+// Copy studio Vorbis .ogg audio loops into dist/audio/ (zero base64 bloat in JS bundle!)
+const pubAudio = path.join(ROOT, 'public', 'audio');
+if (fs.existsSync(pubAudio)) {
+  const dstAudio = path.join(distDir, 'audio');
+  fs.mkdirSync(dstAudio, { recursive: true });
+  for (const f of fs.readdirSync(pubAudio)) if (f.endsWith('.ogg')) fs.copyFileSync(path.join(pubAudio, f), path.join(dstAudio, f));
+}
 console.log(out, `${(html.length / 1e6).toFixed(2)} MB (code ${(js.length / 1e6).toFixed(2)}, landscape ${(world.length / 1e6).toFixed(2)})`);

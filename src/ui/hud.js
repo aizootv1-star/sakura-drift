@@ -143,7 +143,7 @@ export function createHud({ emit, settings, onPause }) {
       }
 
       // Nitro Boost gauge & stats
-      pad.setMode(settings.driveMode || 'pro');
+      pad.setMode(settings.steerLayout || 'buttons');
       const bp = Math.round(clamp(s.boost ?? 100, 0, 100));
       if (bp !== boostNow) {
         boostNow = bp; boostFill.style.transform = `scaleX(${(bp / 100).toFixed(3)})`;

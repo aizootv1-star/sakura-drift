@@ -24,7 +24,7 @@ export function createGates(engine, layout) {
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color('#ff5d38') } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'uniform float uTime; uniform vec3 uColor; varying vec2 vUv; void main(){ float fade=pow(1.-vUv.y,2.2)*smoothstep(0.,.06,vUv.y); float pulse=.65+.35*sin(uTime*3.6-vUv.y*12.); float a=fade*pulse*.28; if(a<.005) discard; gl_FragColor=vec4(uColor*(1.+fade),a); }',
+    fragmentShader: 'uniform float uTime; uniform vec3 uColor; varying vec2 vUv; void main(){ float fade=pow(1.-vUv.y,2.8)*smoothstep(0.,.06,vUv.y); float a=fade*.09; if(a<.004) discard; gl_FragColor=vec4(uColor,a); }',
   });
   const beacon = new THREE.Mesh(beaconGeo, beaconMat);
   beacon.visible = false; beacon.frustumCulled = false; beacon.renderOrder = 4;

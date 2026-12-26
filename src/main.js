@@ -65,18 +65,18 @@ async function boot() {
   };
   game = createGame({ engine, world, car, ghostCar, audio, ui, fx, canvas, quality, prog, swapCar });
   window.__game = game; window.__engine = engine; window.__world = world; window.__car = car; window.__fx = fx;
-  window.__sakuraDiag = { version: '3.0.0', plate: prog.plate, level, caps: engine.caps, activeCar: initialCarId };
+  window.__sakuraDiag = { version: '4.0.0', plate: prog.plate, level, caps: engine.caps, activeCar: initialCarId };
   window.__sakuraBack = () => ui.backOrExit?.();
   game.applyGarage(store.get('garage') || {}); if (losses() > 1) ui.settings.quality = 'auto'; game.applySettings(); if (losses() > 1) { quality.set('lite'); quality.top = 1; } game.setConditions(store.get('conditions') || 'sun');
   step(0.90, 'Sunlight and blossoms'); window.__programs = await engine.warm(k => window.__lost || ui.setProgress(0.90 + 0.07 * k, 'Sunlight and blossoms'));
   step(0.97, 'The last petals'); for (let i = 0; i < 2; i++) { game.frame(1 / 60); await new Promise(r => setTimeout(r, 0)); }
   step(1, 'Ready'); let last = performance.now(), label = '', busy = 0;
   // Thermal-aware FPS cap: stops 90/120 Hz phones from running uncapped & overheating!
-  // Also idles down to ~10 Hz when sitting in Pause/Settings so the GPU cools immediately.
+  // Idles down to 8 Hz when paused/settings so the GPU cools immediately.
   const loop = now => {
     requestAnimationFrame(loop);
     if (window.__manual) return;
-    const cap = game.state.paused && !game.state.photo ? 10 : Number(ui.settings.fpsCap ?? 60);
+    const cap = game.state.paused && !game.state.photo ? 8 : Number(ui.settings.fpsCap ?? 60);
     const minMs = cap > 0 ? (1000 / cap) - 1.2 : 0;
     const elapsed = now - last;
     if (elapsed < minMs) return;

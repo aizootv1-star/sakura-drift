@@ -27,6 +27,8 @@ const DEFAULT_SAVE = () => ({
   unlockedCars: ['kaze'],
   activeCar: 'kaze',
   unlockedPaints: ['indigo', 'tusche', 'torii', 'sakura', 'emerald', 'schnee'],
+  stageStars: {},
+  unlockedStage: 1,
   plate: '0407',
 });
 
@@ -74,6 +76,17 @@ export function createProgression() {
     get streak() { return data.streak; },
     get activeCar() { return data.activeCar || 'kaze'; },
     get plate() { return data.plate || '0407'; },
+    get unlockedStage() { return Math.max(1, Math.min(10, data.unlockedStage || 1)); },
+    starsFor(stageId) { return data.stageStars?.[stageId] || 0; },
+    totalStars() { return Object.values(data.stageStars || {}).reduce((a, b) => a + b, 0); },
+    completeStage(stageId, stars) {
+      data.stageStars ||= {};
+      const prev = data.stageStars[stageId] || 0;
+      if (stars > prev) data.stageStars[stageId] = stars;
+      if (stars >= 1 && stageId >= (data.unlockedStage || 1)) data.unlockedStage = Math.min(10, stageId + 1);
+      save();
+      return { improved: stars > prev, bestStars: data.stageStars[stageId], unlockedStage: data.unlockedStage };
+    },
     missions: () => data.daily.items,
     resetRun() { runCoins = 0; runXp = 0; },
     runSummary() { return { coins: Math.round(runCoins), xp: Math.round(runXp), totalCoins: Math.round(data.coins), rank: levelFromXp(data.xp) }; },

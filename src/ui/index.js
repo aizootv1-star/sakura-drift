@@ -62,6 +62,7 @@ import { createHud } from './hud.js';
 import { normalizeMap } from './map.js';
 import { SETTINGS, PAINTS, RIMS } from './data.js';
 import { loading, title, menu, pause } from './screens/start.js';
+import { stages } from './screens/stages.js';
 import { routes, conditions } from './screens/route.js';
 import { garage } from './screens/garage.js';
 import { settings } from './screens/settings.js';
@@ -72,8 +73,8 @@ export * from './data.js';
 export { medalFor } from './screens/route.js';
 
 // Screens that show a way back next to their title on touch devices.
-const BACK = ['routes', 'conditions', 'garage', 'settings'];
-const SCREENS = { loading, title, menu, routes, conditions, garage, settings, pause, result, photo };
+const BACK = ['stages', 'routes', 'conditions', 'garage', 'settings'];
+const SCREENS = { loading, title, menu, stages, routes, conditions, garage, settings, pause, result, photo };
 
 export function createUI(root, { store, onAction = () => {} } = {}) {
   const memory = new Map(), db = store || { get: k => memory.get(k), set: (k, v) => memory.set(k, v) };
@@ -84,9 +85,10 @@ export function createUI(root, { store, onAction = () => {} } = {}) {
   const turnHint = () => h('div.rotate', {}, icon(ICONS.rotate), h('p', {}, 'Turn your device sideways'), h('button', { type: 'button', tabindex: '-1', onclick: () => hold(false) }, 'To the pause menu'));
   const ui = h('div.ui');
   const saved = db.get('settings');
-  if (saved && (!saved.version || saved.version < 4)) {
-    saved.version = 4; saved.quality = 'auto'; saved.driveMode = 'easy';
-    saved.autoLane = true; saved.guideLine = true; saved.fpsCap = 60; saved.steerHelp = 'strong';
+  if (saved && (!saved.version || saved.version < 5)) {
+    saved.version = 5; saved.quality = 'auto'; saved.driveMode = 'manual';
+    saved.steerLayout = saved.steerLayout || 'buttons';
+    saved.autoLane = false; saved.guideLine = false; saved.fpsCap = 60; saved.steerHelp = 'light';
   }
   const prefs = { ...SETTINGS, ...saved }, car = { paint: PAINTS[0].id, rim: RIMS[0].id, ...db.get('garage') };
   setLanguage(prefs.language);
@@ -117,6 +119,7 @@ export function createUI(root, { store, onAction = () => {} } = {}) {
     if (exitDialog) { closeExit(); return; }
     if (hudKind && !cur) { emit('pause'); return; }
     if (name === 'title' || name === 'menu') { askExit(); return; }
+    if (name === 'stages') { sound('uiBack'); setScreen('title'); return; }
     if (cur?.back) { sound('uiBack'); cur.back(); return; }
   };
 
