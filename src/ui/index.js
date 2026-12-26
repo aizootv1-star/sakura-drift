@@ -85,8 +85,8 @@ export function createUI(root, { store, onAction = () => {} } = {}) {
   const turnHint = () => h('div.rotate', {}, icon(ICONS.rotate), h('p', {}, 'Turn your device sideways'), h('button', { type: 'button', tabindex: '-1', onclick: () => hold(false) }, 'To the pause menu'));
   const ui = h('div.ui');
   const saved = db.get('settings');
-  if (saved && (!saved.version || saved.version < 7)) {
-    saved.version = 7; saved.quality = 'auto'; saved.renderScale = 100; saved.motionBlur = 0; saved.driveMode = 'manual';
+  if (saved && (!saved.version || saved.version < 8)) {
+    saved.version = 8; saved.quality = 'mobile'; saved.renderScale = 100; saved.motionBlur = 0; saved.driveMode = 'manual';
     saved.steerLayout = saved.steerLayout || 'buttons';
     saved.autoLane = false; saved.guideLine = false; saved.rivalGhost = false; saved.fpsCap = 60; saved.steerHelp = 'light';
   }

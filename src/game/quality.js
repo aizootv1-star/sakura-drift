@@ -1,17 +1,17 @@
 // Picks a quality level and keeps the frame rate up by scaling the internal resolution.
 import { LEVELS, QUALITY } from '../core/engine.js';
 import { createMaterial } from '../core/material.js';
-const ORDER = LEVELS, NAMES = { lite: 'Lite', mobile: 'Mobile', low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra', max: 'Max' };
+const ORDER = LEVELS, NAMES = { lite: '1080p Cool', mobile: '1080p', low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra', max: 'Max' };
 
 export function createQuality(engine, canvas) {
   const isTouch = matchMedia?.('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
   const q = { mode: 'auto', level: engine.quality.name, scale: 1, user: 1, fpsCap: 60, raised: 0, target: 1 / 58, ema: 1 / 60, cool: 4, top: ORDER.length - 1, get label() { return NAMES[this.level] || this.level; } };
-  const size = () => { const dpr = Math.min(devicePixelRatio || 1, isTouch ? 2.25 : 2), W = Math.max(640, Math.round(innerWidth * dpr)), H = Math.max(360, Math.round(innerHeight * dpr)), cap = Math.min(1, Math.sqrt((QUALITY[q.level] ?? engine.quality).pixels / (W * H))); return [Math.round(W * cap), Math.round(H * cap)]; };
+  const size = () => { const dpr = Math.min(devicePixelRatio || 1, isTouch ? 3.0 : 2), W = Math.max(640, Math.round(innerWidth * dpr)), H = Math.max(360, Math.round(innerHeight * dpr)), cap = Math.min(1, Math.sqrt((QUALITY[q.level] ?? engine.quality).pixels / (W * H))); return [Math.round(W * cap), Math.round(H * cap)]; };
   q.resize = () => { const [W, H] = size(); engine.resize(W, H, Math.min(1, engine.quality.scale * q.scale * q.user)); };
   q.set = level => { if (q.level === level) return; q.level = level; engine.setLevel(level); q.resize(); };
   q.apply = s => { q.fpsCap = Number(s.fpsCap ?? 60); const user = s.renderScale / 100, mode = s.quality; if (user !== q.user || mode !== q.mode) { const back = mode === 'auto' && q.mode !== 'auto'; q.user = user; q.mode = mode; if (mode !== 'auto') { q.scale = 1; q.level = ''; q.set(mode); } else { if (back) { q.scale = 1; q.ema = 1 / (q.fpsCap || 60); q.cool = 6; q.set(ORDER[Math.min(q.top, ORDER.indexOf(guessLevel(engine.gl)))]); } q.resize(); } } };
-  // Never drop below crisp ~720p HD (min 780k px -> zero 144p/240p blurry mush on phones!)
-  const floor = () => { const [W, H] = size(); const minPx = 7.8e5; return Math.min(1, Math.sqrt(minPx / (W * H)) / (engine.quality.scale * q.user)); };
+  // Never drop below crisp ~940p-1080p HD (min 1.95M px -> zero 480p blur on phones!)
+  const floor = () => { const [W, H] = size(); const minPx = 1.95e6; return Math.min(1, Math.sqrt(minPx / (W * H)) / (engine.quality.scale * q.user)); };
   const fails = {}, move = (i, kind, cool) => { q.test = { kind, level: q.level, scale: q.scale, ema: q.ema, top: q.top }; q.scale = 1; q.up = 0; q.set(ORDER[i]); q.cool = cool; };
   const undo = (t, cool) => { q.scale = t.scale; q.set(t.level); q.resize(); q.cool = cool; };
   q.tick = (dt, busy = 0, calm = true) => {
@@ -36,13 +36,11 @@ export function createQuality(engine, canvas) {
       return;
     }
     if (q.raised > 0) { q.patience = Math.min(120, (q.patience || 6) * 2); q.raised = 0; }
-    // Keep Auto crisp on flagship mobile: trim resolution down gently to floor() (~720p), NEVER latch down to 'lite'!
-    const minLevel = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) && guessLevel(engine.gl) === 'mobile' ? 1 : 0;
-    if (q.scale > Math.max(0.84, floor() + 0.01)) q.scale = Math.max(0.82, floor(), q.scale * 0.92);
-    else if (q.scale > floor() + 0.01) q.scale = Math.max(floor(), q.scale * 0.94);
-    else if (i > minLevel && q.ema > 1 / 20) { q.slowStreak = (q.slowStreak || 0) + dt; if (q.slowStreak > 5) { q.slowStreak = 0; move(i - 1, 'down', 4); } return; }
+    // Keep 1080p razor-sharp: step heavy shaders off (mobile -> lite '1080p Cool') instead of blurring to 480p!
+    if (q.scale > Math.max(0.90, floor() + 0.01)) q.scale = Math.max(0.88, floor(), q.scale * 0.94);
+    else if (i > 0 && q.ema > 1 / 20) { q.slowStreak = (q.slowStreak || 0) + dt; if (q.slowStreak > 6) { q.slowStreak = 0; move(i - 1, 'down', 5); } return; }
     else return;
-    q.resize(); q.cool = 3;
+    q.resize(); q.cool = 4;
   };
   return q;
 }
@@ -50,9 +48,9 @@ export function createQuality(engine, canvas) {
 export function guessLevel(gl) {
   const e = gl.getExtension('WEBGL_debug_renderer_info'), n = e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : '';
   const uaMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-  const mobile = /Mali|Adreno|PowerVR|Apple GPU/i.test(n) && uaMobile;
+  const mobile = /Mali|Adreno|PowerVR|Xclipse|Apple GPU/i.test(n) && uaMobile;
   if (/SwiftShader|llvmpipe|Basic Render/i.test(n)) return 'lite';
-  if (mobile) return /Adreno \(TM\) (6[4-9]\d|7\d\d|8\d\d)|Apple GPU|Immortalis|Mali-G(7[6-9]|8|9)/i.test(n) ? 'mobile' : 'lite';
+  if (mobile) return /Adreno \(TM\) (6[1-9]\d|7\d\d|8\d\d)|Apple GPU|Xclipse|Immortalis|Mali-G(5[7-9]|6\d|7\d|8\d|9\d|61\d|71\d|72\d)/i.test(n) ? 'mobile' : 'lite';
   if (uaMobile) return 'mobile';
   if (/RTX|RX (6[6-9]|[7-9])\d\d\d?|Arc|Apple M[2-9]|Apple M\d+ (Pro|Max|Ultra)/i.test(n)) return 'ultra';
   if (/Radeon.*(7[68]0M|8[0-9]0M)|GTX 1[0-9]|RX 5|Iris|Apple M1/i.test(n)) return 'medium';

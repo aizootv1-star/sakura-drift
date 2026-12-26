@@ -245,4 +245,4 @@ jobs:
           gh release delete "$TAG" -y || true
           gh release create "$TAG" out/* \
             --title "Sakura Drift Android ($TAG)" \
-            --notes "SAKURA DRIFT v5.1.0 — Fixed 144p/240p blurry resolution collapse! Full 1.0x native HD buffer on mobile (2.2M px cap, 2.25x DPR, 780k px floor), Auto-Quality no longer permanently locks to lite on hitches/recording, motion blur off by default (0%), sharper TAA (faster blend) + 0.68 sharpen, clears stale context-loss flag."
+            --notes "SAKURA DRIFT v5.2.0 — True 1080p Native Sharpness! DPR cap raised 2.25x -> 3.0x (full 2376x1080 on FHD+ phones), default locked '1080p' (mobile) mode (2.75M px cap, 1.0x native draw buffer), crisp '1080p Cool' (lite) mode (1.0x up to 2.1M px with light shaders instead of 480p blur), Auto floor 1.95M px, sharper 1:1 TAA kernel + faster blend + 0.76 CAS sharpen, 8x/4x ground anisotropy, and exact Draw/Screen/GPU readout in Settings & FPS counter."

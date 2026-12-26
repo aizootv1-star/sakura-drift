@@ -158,7 +158,7 @@ export function createHud({ emit, settings, onPause }) {
       const showFps = !!settings.showFps;
       fpsEl.style.display = showFps ? 'inline' : 'none';
       if (showFps && second) {
-        const ft = `${s.fps || 0} FPS`;
+        const ft = s.res ? `${s.fps || 0} FPS · ${s.res}` : `${s.fps || 0} FPS`;
         if (ft !== fpsNow) { fpsNow = ft; fpsNode.data = ft; }
       }
       // Lantern Compass (Free Drive)

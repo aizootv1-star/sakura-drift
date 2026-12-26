@@ -31,7 +31,7 @@ export function settings(ctx, { from, tab = 0 } = {}) {
 
   const tabs = [
     ['Graphics', () => [
-      pick('quality', 'Quality', QUALITY, s.quality !== 'auto' ? 'Some details follow with the next start' : autoQuality ? t('Auto runs on {0} right now', t(autoQuality)) : 'Auto adapts to the frame rate'),
+      pick('quality', 'Quality', QUALITY, autoQuality ? `Active: ${autoQuality}` : '1080p native buffer locked (switch to 1080p Cool if warm)'),
       pick('fpsCap', 'FPS cap', [[30, '30'], [60, '60'], [0, 'Max']], '60 FPS keeps phones cool and smooth (30 saves battery)'),
       slide('renderScale', 'Resolution', 'Lower is faster, the picture is scaled up', { min: 50 }),
       slide('motionBlur', 'Motion blur'),

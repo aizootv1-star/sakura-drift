@@ -9,7 +9,7 @@ export class Post {
   constructor() {
     const t = () => ({ value: null }); this.invProj = { value: new THREE.Matrix4() }; this.proj = { value: new THREE.Matrix4() }; this.view = { value: new THREE.Matrix4() }; this.invViewProj = { value: new THREE.Matrix4() };
     this.shared = { uInvProj: this.invProj, uProj: this.proj, uView: this.view, uInvViewProj: this.invViewProj, uFrame: G.uFrame, uRes: G.uRes };
-    this.settings = { ao: true, aoRadius: 0.78, motionBlur: 0.0, dof: null, bloom: 0.014, volumetric: true, grain: 0.004, vignette: 0.24, sharpen: 0.68, saturation: 1.08, contrast: 1.24, exposure: 1, autoExposure: 0.66 };
+    this.settings = { ao: true, aoRadius: 0.78, motionBlur: 0.0, dof: null, bloom: 0.012, volumetric: true, grain: 0.003, vignette: 0.22, sharpen: 0.76, saturation: 1.08, contrast: 1.24, exposure: 1, autoExposure: 0.66 };
 
     this.gtao = new Pass('gtao', `uniform sampler2D tDepth,tPre; uniform mat4 uProj,uView; uniform vec4 uRes; uniform float uFrame,uRadius; ${DEPTH}
       float arc(float h,float n){ return .25*(-cos(2.*h-n)+cos(n)+2.*h*sin(n)); }
@@ -58,12 +58,12 @@ export class Post {
       vec3 tm(vec3 c){ return c/(1.+max(c.r,max(c.g,c.b))); } vec3 itm(vec3 c){ return c/max(1.-max(c.r,max(c.g,c.b)),1e-4); }
       vec3 hist(vec2 u){ vec2 p=u*uOut, c=floor(p-.5)+.5, f=p-c; vec2 w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f); vec2 w12=w1+w2, p0=(c-1.)/uOut, p3=(c+2.)/uOut, p12=(c+w2/w12)/uOut;
         vec4 r=vec4(texture(tHist,vec2(p12.x,p0.y)).rgb,1.)*w12.x*w0.y+vec4(texture(tHist,vec2(p0.x,p12.y)).rgb,1.)*w0.x*w12.y+vec4(texture(tHist,p12).rgb,1.)*w12.x*w12.y+vec4(texture(tHist,vec2(p3.x,p12.y)).rgb,1.)*w3.x*w12.y+vec4(texture(tHist,vec2(p12.x,p3.y)).rgb,1.)*w12.x*w3.y; return max(r.rgb/r.a,0.); }
-      void main(){ vec2 p=uv*uRes.xy+uJit; ivec2 ip=ivec2(floor(p)), mx=ivec2(uRes.xy)-1; vec3 sum=vec3(0.),m1=vec3(0.),m2=vec3(0.),mn=vec3(1e9),mxc=vec3(-1e9); float ws=0.,near=2.,wmax=0.; ivec2 np=ip;
-        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ ivec2 q=clamp(ip+ivec2(x,y),ivec2(0),mx); vec3 c=toY(tm(texelFetch(tCol,q,0).rgb)); vec2 dl=vec2(ip+ivec2(x,y))+.5-p; float w=exp(-2.4*dot(dl,dl)); sum+=c*w; ws+=w; wmax=max(wmax,w); m1+=c; m2+=c*c; mn=min(mn,c); mxc=max(mxc,c); float z=texelFetch(tDepth,q,0).r; if(z<near){ near=z; np=q; } }
+      void main(){ vec2 p=uv*uRes.xy+uJit; ivec2 ip=ivec2(floor(p)), mx=ivec2(uRes.xy)-1; vec3 sum=vec3(0.),m1=vec3(0.),m2=vec3(0.),mn=vec3(1e9),mxc=vec3(-1e9); float ws=0.,near=2.,wmax=0.; ivec2 np=ip; float sharpK=uRes.x>=uOut.x-2.?5.2:2.4;
+        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ ivec2 q=clamp(ip+ivec2(x,y),ivec2(0),mx); vec3 c=toY(tm(texelFetch(tCol,q,0).rgb)); vec2 dl=vec2(ip+ivec2(x,y))+.5-p; float w=exp(-sharpK*dot(dl,dl)); sum+=c*w; ws+=w; wmax=max(wmax,w); m1+=c; m2+=c*c; mn=min(mn,c); mxc=max(mxc,c); float z=texelFetch(tDepth,q,0).r; if(z<near){ near=z; np=q; } }
         vec3 cur=sum/ws; m1/=9.; m2/=9.; vec3 sd=sqrt(max(m2-m1*m1,0.)); vec2 vel=texelFetch(tPre,np,0).zw; vec2 hu=uv-vel; 
         if(uReset>.5||any(lessThan(hu,vec2(0.)))||any(greaterThan(hu,vec2(1.)))){ o=vec4(itm(max(fromY(cur),0.)),0.); return; }
-        vec3 h=toY(tm(hist(hu))); float speed=length(vel*uOut); float gam=mix(1.35,.95,saturate(speed*.06)); vec3 lo=max(m1-sd*gam,mn), hi=min(m1+sd*gam,mxc); vec3 ce=.5*(lo+hi), ex=.5*(hi-lo)+1e-4, dv=(h-ce)/ex; float mv=max(abs(dv.x),max(abs(dv.y),abs(dv.z))); vec3 hc=mv>1.?ce+(h-ce)/mv:h;
-        float a=mix(.14,.32,saturate(speed*.03))*mix(.55,1.,wmax); a=max(a,saturate(abs(hc.x-h.x)*.75)*.22); 
+        vec3 h=toY(tm(hist(hu))); float speed=length(vel*uOut); float gam=mix(1.20,.85,saturate(speed*.06)); vec3 lo=max(m1-sd*gam,mn), hi=min(m1+sd*gam,mxc); vec3 ce=.5*(lo+hi), ex=.5*(hi-lo)+1e-4, dv=(h-ce)/ex; float mv=max(abs(dv.x),max(abs(dv.y),abs(dv.z))); vec3 hc=mv>1.?ce+(h-ce)/mv:h;
+        float a=mix(.26,.52,saturate(speed*.04))*mix(.6,1.,wmax); a=max(a,saturate(abs(hc.x-h.x)*.8)*.28); 
         float wc=a/(1.+cur.x), wh=(1.-a)/(1.+hc.x); vec3 r=(cur*wc+hc*wh)/(wc+wh); o=vec4(itm(max(fromY(r),0.)),1.); }`, { ...this.shared, tCol: t(), tHist: t(), tPre: t(), tDepth: t(), uOut: { value: new THREE.Vector2() }, uJit: { value: new THREE.Vector2() }, uReset: { value: 1 } });
 
     this.tileMax = new Pass('tilemax', `uniform sampler2D tPre; uniform vec2 uTiles; void main(){ vec2 best=vec2(0.); float bl=-1.; for(int y=0;y<6;y++) for(int x=0;x<6;x++){ vec2 v=textureLod(tPre,uv+((vec2(x,y)+.5)/6.-.5)/uTiles,0.).zw; float l=dot(v,v); if(l>bl){ bl=l; best=v; } } o=vec4(best,0.,1.); }`, { tPre: t(), uTiles: { value: new THREE.Vector2() } });
